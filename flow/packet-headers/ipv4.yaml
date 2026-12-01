@@ -66,7 +66,13 @@ components:
         more_fragments:
           x-field-pattern:
             description: >-
-              More fragments flag
+              More fragments flag (RFC 791 Section 3.1). Set on every fragment of a
+              datagram except the last one.
+              Interaction with packet size: the IPv4 payload carried by this packet
+              is total_length - (header_length x 4) bytes, and total_length follows
+              the flow size. For a conformant fragment, the payload of every fragment
+              that has more_fragments set should be a multiple of 8 bytes. The last
+              fragment (more_fragments = 0) can have any payload length.
             format: integer
             length: 1
             default: 0
@@ -75,9 +81,14 @@ components:
         fragment_offset:
           x-field-pattern:
             description: >-
-              Fragment offset
+              Fragment offset (RFC 791 Section 3.1). 13-bit value that gives the
+              position of this fragment's data in the original datagram, measured
+              in units of 8 bytes (not bytes). Byte offset = fragment_offset x 8,
+              so the range 0..8191 covers byte offsets 0..65528.
+              See more_fragments for how the flow size affects whether a fragment
+              is conformant.
             format: integer
-            length: 5
+            length: 13
             default: 0
             features: [count, metric_tags]
           x-field-uid: 9
@@ -92,8 +103,22 @@ components:
           x-field-uid: 10
         protocol:
           x-field-pattern:
+            x-constants:
+              icmp: 1
+              igmp: 2
+              ip_in_ip: 4
+              tcp: 6
+              udp: 17
+              ipv6: 41
+              rsvp: 46
+              gre: 47
             description: >-
-              Protocol, default is 61 any host internal protocol
+              Protocol number of the payload (IANA Assigned Internet
+              Protocol Numbers). When auto, the implementation should set it
+              from the next header in the packet (for example igmp 2, tcp 6,
+              udp 17). If it cannot be derived, for example the next header
+              is custom or there is none, the value 61 (any host internal
+              protocol) is used. Choose value to override auto.
             format: integer
             length: 8
             default: 61
@@ -120,7 +145,10 @@ components:
         dst:
           x-field-pattern:
             description: >-
-              Destination address
+              Destination address. When this is a multicast address, the
+              Ethernet destination should be 01:00:5e followed by the low 23
+              bits of this address (RFC 1112 Section 6.4), for example
+              224.0.0.1 maps to 01:00:5e:00:00:01.
             format: ipv4
             default: 0.0.0.0
             features: [count, metric_tags, auto, random]

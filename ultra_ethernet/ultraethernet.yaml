@@ -1,0 +1,1297 @@
+components:
+  schemas:
+    UltraEthernet:
+      description: |-
+        A container for Ultra Ethernet (UE) link layer settings applied to one or
+        more test ports.
+
+        The Ultra Ethernet Consortium (UEC) link layer defines optional-to-implement
+        features that enhance performance and reliability of the Ethernet link:
+
+        - Link Layer Retry (LLR): frame based link level retransmission of lost frames.
+        - Credit-based Flow Control (CBFC): per virtual channel (VC) credit based
+          flow control. CBFC can replace priority based flow control (PFC) or run
+          together with it.
+        - PHY Control Ordered Set (CtlOS) timing: transmit/receive spacing controls
+          for the ordered sets that carry LLR and CBFC messages.
+
+        If a port in port_names does not support Ultra Ethernet, an error shall be
+        returned.
+
+        These settings usually vary across a variety of test ports and most likely
+        won't be portable.
+      type: object
+      required: [port_names, name]
+      properties:
+        port_names:
+          description: |-
+            A list of unique names of port objects that will share the Ultra Ethernet
+            link layer settings.
+          type: array
+          items:
+            type: string
+          x-constraint:
+          - '/components/schemas/Port/properties/name'
+          x-field-uid: 1
+        phy:
+          description: |-
+            Ultra Ethernet PHY Control Ordered Set (CtlOS) timing settings.
+          $ref: '#/components/schemas/UltraEthernet.Phy'
+          x-field-uid: 2
+        llr:
+          description: |-
+            Ultra Ethernet Link Layer Retry (LLR) settings.
+          $ref: '#/components/schemas/UltraEthernet.Llr'
+          x-field-uid: 3
+        cbfc:
+          description: |-
+            Ultra Ethernet Credit-based Flow Control (CBFC) settings.
+          $ref: '#/components/schemas/UltraEthernet.Cbfc'
+          x-field-uid: 4
+        impairment:
+          description: |-
+            Ultra Ethernet impairment settings used to inject LLR and PHY Control
+            Ordered Set (CtlOS) errors for negative and robustness testing. Each
+            nested impairment holds its parameters here (set_config); the impairment
+            is started and stopped at runtime via the control API
+            (set_control_state with the matching impairment choice).
+          $ref: '#/components/schemas/UltraEthernet.Impairment'
+          x-field-uid: 6
+        name:
+          x-include: ../common/common.yaml#/components/schemas/Named.Object/properties/name
+          x-field-uid: 5
+
+    UltraEthernet.Phy:
+      description: |-
+        Ultra Ethernet PHY layer settings that control the insertion and validation
+        of Control Ordered Sets (CtlOS). CtlOS carry the LLR (LLR_ACK, LLR_NACK,
+        LLR_INIT, LLR_INIT_ECHO) and CBFC (CF_Update) messages in the 64B/66B block
+        stream.
+
+        Reference: UE-Specification-1.0.3 Section 6.2 (Control Ordered Sets); CtlOS
+        spacing rules Section.
+      type: object
+      properties:
+        tx_control_ordered_set:
+          description: |-
+            Transmit side Control Ordered Set spacing and timing settings.
+          $ref: '#/components/schemas/UltraEthernet.Phy.TxControlOrderedSet'
+          x-field-uid: 1
+        rx_control_ordered_set:
+          description: |-
+            Receive side Control Ordered Set spacing validation settings.
+          $ref: '#/components/schemas/UltraEthernet.Phy.RxControlOrderedSet'
+          x-field-uid: 2
+        o_code:
+          description: |-
+            The 4-bit O-code used in the CtlOS 64B/66B block format. The UE
+            specification uses the value 0x6 (6).
+          type: integer
+          format: uint32
+          maximum: 15
+          default: 6
+          x-field-uid: 3
+
+    UltraEthernet.Phy.TxControlOrderedSet:
+      description: |-
+        Transmit side Control Ordered Set (CtlOS) spacing and timing configuration.
+        CtlOS are 8-byte aligned, so an implementation may round spacing values up
+        to a multiple of 8 bytes.
+      type: object
+      properties:
+        min_spacing:
+          description: |-
+            The minimum spacing, in bytes, between successive transmitted CtlOS.
+          type: integer
+          format: uint32
+          minimum: 320
+          maximum: 32760
+          default: 400
+          x-field-uid: 1
+        min_spacing_at_frame_start:
+          description: |-
+            The minimum number of bytes from the start of a frame before a CtlOS
+            may be inserted. Used to mitigate the impact on per-frame switch latency.
+          type: integer
+          format: uint32
+          minimum: 64
+          maximum: 1008
+          default: 256
+          x-field-uid: 2
+        min_spacing_within_frame:
+          description: |-
+            The minimum spacing, in bytes, between two CtlOS inserted within the same
+            frame so that underrun can be managed on cut-through switches.
+          type: integer
+          format: uint32
+          minimum: 1024
+          maximum: 8184
+          default: 2048
+          x-field-uid: 3
+        llr_target_spacing:
+          description: |-
+            The target spacing, in bytes, between successive transmitted
+            LLR_ACK / LLR_NACK CtlOS.
+          type: integer
+          format: uint32
+          minimum: 320
+          maximum: 32760
+          default: 2048
+          x-field-uid: 4
+        cbfc_cf_min_timer:
+          description: |-
+            The minimum spacing, in bytes, between successive transmitted CBFC
+            CF_Update messages. Guarantees a minimum spacing so that minimal bandwidth
+            overhead is used for these messages. The specification requires support
+            down to 8 bytes; an implementation may enforce a higher floor.
+          type: integer
+          format: uint32
+          minimum: 8
+          maximum: 131072
+          default: 800
+          x-field-uid: 5
+        cbfc_cf_max_timer:
+          description: |-
+            The maximum spacing, in bytes, between successive transmitted CBFC
+            CF_Update messages. Used to periodically refresh credit freed values in
+            case a previous CF_Update message was lost.
+          type: integer
+          format: uint32
+          minimum: 16384
+          maximum: 1048576
+          default: 65536
+          x-field-uid: 6
+
+    UltraEthernet.Phy.RxControlOrderedSet:
+      description: |-
+        Receive side Control Ordered Set (CtlOS) spacing checks. Each check is made
+        only when its value is set; when a value is absent, that check is not made.
+        An implementation may round spacing values up to a multiple of 8 bytes.
+      type: object
+      properties:
+        min_spacing:
+          description: |-
+            When set, received CtlOS closer than this many bytes are counted as a
+            spacing violation.
+          type: integer
+          format: uint32
+          maximum: 131064
+          x-field-uid: 1
+        llr_init_min_spacing:
+          description: |-
+            When set, received LLR_INIT CtlOS closer than this many bytes are counted
+            as a spacing violation.
+          type: integer
+          format: uint32
+          maximum: 131064
+          x-field-uid: 2
+        llr_ack_nack_min_spacing:
+          description: |-
+            When set, received LLR_ACK / LLR_NACK CtlOS closer than this many bytes are
+            counted as a spacing violation.
+          type: integer
+          format: uint32
+          maximum: 131064
+          x-field-uid: 3
+        cf_min_spacing:
+          description: |-
+            When set, received CBFC CF_Update CtlOS closer than this many bytes are
+            counted as a spacing violation.
+          type: integer
+          format: uint32
+          maximum: 131072
+          x-field-uid: 4
+
+    UltraEthernet.Llr:
+      description: |-
+        Ultra Ethernet Link Layer Retry (LLR) settings. LLR provides lossless link
+        operation by assigning a sequence number to LLR-eligible frames, holding them
+        in a replay buffer, and retransmitting them when the link partner reports a
+        loss via LLR_NACK or when a replay timer expires.
+      type: object
+      properties:
+        local_enable:
+          description: |-
+            Enables LLR reception on the port. When enabled, the port is allowed to
+            receive LLR_INIT and operate as an LLR receiver (llr_mode_local).
+          type: boolean
+          default: false
+          x-field-uid: 1
+        remote_enable:
+          description: |-
+            Enables LLR transmission on the port. When enabled, the port may send
+            LLR_INIT and operate as an LLR transmitter (llr_mode_remote).
+          type: boolean
+          default: false
+          x-field-uid: 2
+        outstanding_seq_max:
+          description: |-
+            The maximum number of unacknowledged (in flight) LLR frames permitted.
+            The specification permits an absolute maximum of 524288, however an
+            implementation may support a lower maximum depending on the link speed
+            and minimum frame size.
+          type: integer
+          format: uint32
+          maximum: 524288
+          default: 2047
+          x-field-uid: 3
+        outstanding_data_max:
+          description: |-
+            The maximum number of unacknowledged (in flight) bytes permitted. This
+            should be set to the link's bandwidth-delay product to ensure correct
+            operation of the pause and PFC mechanisms.
+          type: integer
+          format: uint32
+          maximum: 2147483647
+          default: 64000000
+          x-field-uid: 4
+        replay_timer_max:
+          description: |-
+            The time, in nanoseconds, before a missing acknowledgement triggers a
+            replay of the unacknowledged frames held in the replay buffer.
+          type: integer
+          format: uint32
+          maximum: 65535
+          default: 65535
+          x-field-uid: 5
+        replay_count_max:
+          description: |-
+            The maximum number of replay attempts before the LLR gives up and enters
+            the FLUSH state. A value of 255 indicates there is no maximum (unlimited
+            retries).
+          type: integer
+          format: uint32
+          maximum: 255
+          default: 255
+          x-field-uid: 6
+        pcs_lost_status_timer_max:
+          description: |-
+            The time, in nanoseconds, that the PCS link may remain down before the LLR
+            transmit state machine is forced to transition to the FLUSH state. A value
+            of 0 causes immediate expiration.
+          type: integer
+          format: uint64
+          maximum: 4290000000
+          default: 4200000000
+          x-field-uid: 7
+        data_age_timer_max:
+          description: |-
+            The maximum time, in nanoseconds, that data may sit unacknowledged in the
+            replay buffer before it is discarded as too old.
+          type: integer
+          format: uint64
+          maximum: 4290000000
+          default: 4200000000
+          x-field-uid: 8
+        init_behavior:
+          description: |-
+            Controls how the transmit LLR handles outgoing LLR-desired frames while in
+            the INIT state.
+            - discard: frames are discarded without being transmitted.
+            - block: frames are not accepted from the MAC client, blocking transmission.
+            - best_effort: frames are transmitted as LLR-ineligible (no replay protection).
+          type: string
+          default: best_effort
+          x-field-uid: 9
+          x-enum:
+            discard:
+              x-field-uid: 1
+            block:
+              x-field-uid: 2
+            best_effort:
+              x-field-uid: 3
+        flush_behavior:
+          description: |-
+            Controls how the transmit LLR handles outgoing LLR-desired frames while in
+            the FLUSH state.
+            - discard: frames are discarded without being transmitted.
+            - block: frames are not accepted from the MAC client, blocking transmission.
+            - best_effort: frames are transmitted as LLR-ineligible (no replay protection).
+          type: string
+          default: best_effort
+          x-field-uid: 10
+          x-enum:
+            discard:
+              x-field-uid: 1
+            block:
+              x-field-uid: 2
+            best_effort:
+              x-field-uid: 3
+        re_init_on_discard:
+          description: |-
+            When true, the LLR automatically re-initializes after a replay failure.
+            When false, it waits for management intervention.
+          type: boolean
+          default: false
+          x-field-uid: 11
+        init_data:
+          description: |-
+            The init_data carried in transmitted LLR_INIT CtlOS and echoed back in
+            LLR_INIT_ECHO (UE-Specification-1.0.3 Section 5.1.9.1.1).
+          $ref: '#/components/schemas/UltraEthernet.Llr.InitData'
+          x-field-uid: 12
+        initial_sequence:
+          description: |-
+            The initial transmit sequence number (tx_seq), carried as init_seq in the
+            first LLR_INIT CtlOS.
+          type: integer
+          format: uint32
+          maximum: 1048575
+          default: 0
+          x-field-uid: 13
+        replayed_frame_timestamp:
+          description: |-
+            The timestamp placed in a replayed frame that carries a transmit
+            timestamp.
+            - current: the time of the replay.
+            - original: the timestamp of the original transmission.
+          type: string
+          default: current
+          x-field-uid: 14
+          x-enum:
+            current:
+              x-field-uid: 1
+            original:
+              x-field-uid: 2
+
+    UltraEthernet.Llr.InitData:
+      description: |-
+        The 16-bit init_data of the LLR_INIT CtlOS. Its use by the sender is optional
+        and opaque to the receiver, which echoes it back.
+      type: object
+      properties:
+        choice:
+          description: |-
+            - timestamp: the sender places a timestamp in init_data and uses the echo
+              to measure the link round trip time (round_trip_time_ns).
+            - value: the sender places a fixed value in init_data; the round trip
+              time is not measured.
+          type: string
+          default: timestamp
+          x-field-uid: 1
+          x-enum:
+            timestamp:
+              x-field-uid: 1
+            value:
+              x-field-uid: 2
+        value:
+          description: |-
+            The fixed 16-bit init_data value.
+          type: integer
+          format: uint32
+          maximum: 65535
+          default: 0
+          x-field-uid: 2
+
+    UltraEthernet.Cbfc:
+      description: |-
+        Ultra Ethernet Credit-based Flow Control (CBFC) settings. CBFC is a per
+        virtual channel (VC) credit based flow control mechanism. It can replace
+        priority based flow control (PFC) or run together with it; when CBFC is
+        enabled, IEEE 802.3 PAUSE must not be enabled. The sender and receiver directions of a link are configured
+        independently, and configuring a direction enables it.
+
+        CBFC parameters are set by configuration; a
+        lossless VC uses credits as soon as it is configured. The LLDP CBFC TLV
+        exchange is not modeled.
+
+        On a port that also runs LLR: CBFC lossless data packets
+        must be LLR-eligible (the combination LLR-ineligible and CBFC lossless is
+        not allowed); CC_Update packets are LLR-eligible and best effort;
+        PFC control packets must be LLR-ineligible and belong to a best effort VC.
+      type: object
+      properties:
+        sender:
+          description: |-
+            CBFC sender direction settings. The sender transmits packets on lossless
+            VCs only when enough credits are available at the receiver, and periodically
+            transmits CC_Update messages. Configuring the sender enables it.
+          $ref: '#/components/schemas/UltraEthernet.Cbfc.Sender'
+          x-field-uid: 1
+        receiver:
+          description: |-
+            CBFC receiver direction settings. The receiver returns credits to the
+            sender using CF_Update messages as buffer space is freed. Configuring the
+            receiver enables it.
+          $ref: '#/components/schemas/UltraEthernet.Cbfc.Receiver'
+          x-field-uid: 2
+
+    UltraEthernet.Cbfc.Sender:
+      description: |-
+        CBFC sender direction configuration.
+      type: object
+      properties:
+        credit_limit:
+          description: |-
+            The method used to set credit limits. Mixing the two methods is not allowed.
+          $ref: '#/components/schemas/UltraEthernet.Cbfc.CreditLimit'
+          x-field-uid: 1
+        credit_size:
+          description: |-
+            The number of bytes represented by each credit.
+            The specification requires support for 32, 64, 128, 256, 512, 1024 and
+            2048 bytes. The sender's credit_size must be less than
+            or equal to the receiver's credit_size. A value the implementation does
+            not support is an error.
+          type: integer
+          format: uint32
+          minimum: 32
+          maximum: 2048
+          default: 64
+          x-field-uid: 2
+        packet_overhead:
+          description: |-
+            The number of bytes of per-packet overhead in the receiver's input buffer.
+            May be negative if part of each packet is not stored in the receiver's
+            input buffer (for example if the CRC is stripped before storing). The
+            sender's packet_overhead must be greater than or equal to the receiver's
+            packet_overhead.
+          type: integer
+          format: int32
+          minimum: -16
+          maximum: 127
+          default: -4
+          x-field-uid: 3
+        mapping:
+          description: |-
+            The packet header field(s) used to classify packets into virtual channels.
+            The mac.vlan.pcp_dei classifier may be used on its own or combined with
+            one of the IPv4 ip.dscp, IPv6 ip.dscp or ESUN CoS classifiers; the IPv4
+            ip.dscp, IPv6 ip.dscp and ESUN CoS classifiers cannot be combined with
+            each other. ESUN CoS is the 3-bit class of service field of the OCP
+            Ethernet for Scale-Up Networking (ESUN) header, identified by
+            esun_ether_type.
+          type: string
+          default: vlan_pcp_dei
+          x-field-uid: 4
+          x-enum:
+            vlan_pcp_dei:
+              x-field-uid: 1
+            ipv4_dscp:
+              x-field-uid: 2
+            ipv6_dscp:
+              x-field-uid: 3
+            vlan_pcp_dei_and_ipv4_dscp:
+              x-field-uid: 4
+            vlan_pcp_dei_and_ipv6_dscp:
+              x-field-uid: 5
+            esun_cos:
+              x-field-uid: 6
+            vlan_pcp_dei_and_esun_cos:
+              x-field-uid: 7
+        priority:
+          description: |-
+            The packet header field that takes precedence when a packet matches more
+            than one active classifier while mapping it to a virtual channel.
+          type: string
+          default: vlan_pcp_dei
+          x-field-uid: 5
+          x-enum:
+            vlan_pcp_dei:
+              x-field-uid: 1
+            ipv4_dscp:
+              x-field-uid: 2
+            ipv6_dscp:
+              x-field-uid: 3
+            esun_cos:
+              x-field-uid: 4
+        esun_ether_type:
+          description: |-
+            The EtherType that identifies the ESUN header. Used only when mapping
+            includes esun_cos. Must not be the EtherType of another protocol carried on
+            the link (for example IPv4, IPv6, VLAN or MAC Control). The sender's and
+            receiver's esun_ether_type must be equal.
+          type: integer
+          format: uint32
+          minimum: 1536
+          maximum: 65535
+          default: 65535
+          x-field-uid: 8
+        cc_message:
+          description: |-
+            CC_Update (credit consumed) message configuration.
+          $ref: '#/components/schemas/UltraEthernet.Cbfc.Sender.CcMessage'
+          x-field-uid: 6
+        virtual_channels:
+          description: |-
+            The list of virtual channels (VCs). The position of a VC in the list is its
+            VC number (zero based). A maximum of 32 VCs are supported per port. The
+            number of VCs that can be configured as lossless is implementation
+            specific.
+          type: array
+          maxItems: 32
+          items:
+            $ref: '#/components/schemas/UltraEthernet.Cbfc.Vc'
+          x-field-uid: 7
+
+    UltraEthernet.Cbfc.Receiver:
+      description: |-
+        CBFC receiver direction configuration.
+      type: object
+      properties:
+        credit_limit:
+          description: |-
+            The method used to set credit limits (UE-Specification-1.0.3 Section
+            5.2.5.2, Table 5-14). Mixing the two methods is not allowed.
+          $ref: '#/components/schemas/UltraEthernet.Cbfc.CreditLimit'
+          x-field-uid: 1
+        credit_size:
+          description: |-
+            The number of bytes represented by each credit.
+            The specification requires support for 32, 64, 128, 256, 512, 1024 and
+            2048 bytes. The sender's credit_size must be less than
+            or equal to the receiver's credit_size. A value the implementation does
+            not support is an error.
+          type: integer
+          format: uint32
+          minimum: 32
+          maximum: 2048
+          default: 64
+          x-field-uid: 2
+        packet_overhead:
+          description: |-
+            The number of bytes of per-packet overhead in the receiver's input buffer.
+            May be negative if part of each packet is not stored in the receiver's
+            input buffer (for example if the CRC is stripped before storing). The
+            sender's packet_overhead must be greater than or equal to the receiver's
+            packet_overhead.
+          type: integer
+          format: int32
+          minimum: -16
+          maximum: 127
+          default: -4
+          x-field-uid: 3
+        mapping:
+          description: |-
+            The packet header field(s) used to classify packets into virtual channels.
+            The mac.vlan.pcp_dei classifier may be used on its own or combined with
+            one of the IPv4 ip.dscp, IPv6 ip.dscp or ESUN CoS classifiers; the IPv4
+            ip.dscp, IPv6 ip.dscp and ESUN CoS classifiers cannot be combined with
+            each other. ESUN CoS is the 3-bit class of service field of the OCP
+            Ethernet for Scale-Up Networking (ESUN) header, identified by
+            esun_ether_type.
+          type: string
+          default: vlan_pcp_dei
+          x-field-uid: 4
+          x-enum:
+            vlan_pcp_dei:
+              x-field-uid: 1
+            ipv4_dscp:
+              x-field-uid: 2
+            ipv6_dscp:
+              x-field-uid: 3
+            vlan_pcp_dei_and_ipv4_dscp:
+              x-field-uid: 4
+            vlan_pcp_dei_and_ipv6_dscp:
+              x-field-uid: 5
+            esun_cos:
+              x-field-uid: 6
+            vlan_pcp_dei_and_esun_cos:
+              x-field-uid: 7
+        priority:
+          description: |-
+            The packet header field that takes precedence when a packet matches more
+            than one active classifier while mapping it to a virtual channel.
+          type: string
+          default: vlan_pcp_dei
+          x-field-uid: 5
+          x-enum:
+            vlan_pcp_dei:
+              x-field-uid: 1
+            ipv4_dscp:
+              x-field-uid: 2
+            ipv6_dscp:
+              x-field-uid: 3
+            esun_cos:
+              x-field-uid: 4
+        esun_ether_type:
+          description: |-
+            The EtherType that identifies the ESUN header. Used only when mapping
+            includes esun_cos. Must not be the EtherType of another protocol carried on
+            the link (for example IPv4, IPv6, VLAN or MAC Control). The sender's and
+            receiver's esun_ether_type must be equal.
+          type: integer
+          format: uint32
+          minimum: 1536
+          maximum: 65535
+          default: 65535
+          x-field-uid: 8
+        cc_message:
+          description: |-
+            CC_Update (credit consumed) message reception configuration.
+          $ref: '#/components/schemas/UltraEthernet.Cbfc.Receiver.CcMessage'
+          x-field-uid: 6
+        virtual_channels:
+          description: |-
+            The list of virtual channels (VCs). The position of a VC in the list is its
+            VC number (zero based). A maximum of 32 VCs are supported per port. The
+            number of VCs that can be configured as lossless is implementation
+            specific.
+          type: array
+          maxItems: 32
+          items:
+            $ref: '#/components/schemas/UltraEthernet.Cbfc.Receiver.Vc'
+          x-field-uid: 7
+
+    UltraEthernet.Cbfc.CreditLimit:
+      description: |-
+        The method used to set CBFC credit limits.
+      type: object
+      properties:
+        choice:
+          description: |-
+            - per_port: a single total credit limit (total_credits) is set and the
+              sender distributes it among the lossless VCs.
+            - per_vc: an individual credit limit is set on each lossless VC (see the
+              VC credit_limit); TotalCredits is then zero.
+          type: string
+          default: per_port
+          x-field-uid: 1
+          x-enum:
+            per_port:
+              x-field-uid: 1
+            per_vc:
+              x-field-uid: 2
+        per_port:
+          $ref: '#/components/schemas/UltraEthernet.Cbfc.CreditLimit.PerPort'
+          x-field-uid: 2
+
+    UltraEthernet.Cbfc.CreditLimit.PerPort:
+      description: |-
+        Port based credit limit. The sender distributes total_credits among the
+        lossless VCs.
+      type: object
+      properties:
+        total_credits:
+          description: |-
+            The total number of credits available at the receiver, based on the
+            receiver's buffer size. The sender's and
+            receiver's total_credits must be equal.
+          type: integer
+          format: uint32
+          minimum: 1
+          maximum: 524287
+          default: 524287
+          x-field-uid: 1
+
+    UltraEthernet.Cbfc.Sender.CcMessage:
+      description: |-
+        CBFC CC_Update (credit consumed) message configuration. CC_Update messages are
+        periodically generated by the sender to recover credits that may have leaked
+        due to packet drops from link errors.
+      type: object
+      properties:
+        generation:
+          description: |-
+            Which CC_Update packets the sender generates every timer interval.
+            Message type 0x01 carries S_VC_CC for VC 0 to 15, message type 0x02
+            carries S_VC_CC for VC 16 to 31.
+
+            - auto: generate each message type that covers at least one lossless VC.
+              This is the specification behavior: CC_Update packets MUST be
+              generated periodically to cover all lossless VCs.
+            - vc_0_15: generate only message type 0x01.
+            - vc_16_31: generate only message type 0x02.
+            - all: generate both message types.
+            - none: generate no CC_Update. Not specification compliant when any VC
+              is lossless; intended for negative tests of credit leak recovery.
+          type: string
+          default: auto
+          x-field-uid: 1
+          x-enum:
+            auto:
+              x-field-uid: 1
+            vc_0_15:
+              x-field-uid: 2
+            vc_16_31:
+              x-field-uid: 3
+            all:
+              x-field-uid: 4
+            none:
+              x-field-uid: 5
+        timer:
+          description: |-
+            The time interval, in microseconds, between generation of successive
+            CC_Update messages.
+          type: integer
+          format: uint32
+          minimum: 1
+          maximum: 25000
+          default: 10
+          x-field-uid: 2
+        company_id:
+          description: |-
+            The 24-bit UEC Company ID (CID) placed in the CC_Update message, as a
+            6 character hexadecimal string. The UEC CID is FA7ACB.
+          type: string
+          pattern: '^[0-9a-fA-F]{6}$'
+          default: 'FA7ACB'
+          x-field-uid: 3
+        source_address:
+          description: |-
+            The MAC source address of the CC_Update message.
+          type: string
+          format: mac
+          default: '00:00:00:00:00:01'
+          x-field-uid: 4
+        destination_address:
+          description: |-
+            The MAC destination address of the CC_Update message. The specification
+            uses the reserved address 01:80:C2:00:00:01 or the individual address of
+            the destination station.
+          type: string
+          format: mac
+          default: '01:80:C2:00:00:01'
+          x-field-uid: 5
+        llr_eligible:
+          description: |-
+            Marks CC_Update packets as LLR-eligible on a port that also runs LLR.
+            The specification requires CC_Update packets to be LLR-eligible (Section
+            5.2.9); false is intended for negative tests.
+          type: boolean
+          default: true
+          x-field-uid: 6
+
+    UltraEthernet.Cbfc.Receiver.CcMessage:
+      description: |-
+        CBFC CC_Update (credit consumed) message reception configuration. Each spacing
+        check is made only when its value is set; when a value is absent, that check
+        is not made.
+      type: object
+      properties:
+        expected_company_id:
+          description: |-
+            The 24-bit UEC Company ID (CID) expected in received CC_Update messages, as
+            a 6 character hexadecimal string. The UEC CID is FA7ACB.
+          type: string
+          pattern: '^[0-9a-fA-F]{6}$'
+          default: 'FA7ACB'
+          x-field-uid: 1
+        cc_min_spacing:
+          description: |-
+            When set, received CC_Update messages closer than this many microseconds
+            are counted as a spacing violation.
+          type: integer
+          format: uint32
+          minimum: 1
+          maximum: 25000
+          x-field-uid: 2
+        cc_max_spacing:
+          description: |-
+            When set, a gap between received CC_Update messages longer than this many
+            microseconds is counted as a spacing violation.
+          type: integer
+          format: uint32
+          minimum: 1
+          maximum: 25000
+          x-field-uid: 3
+
+    UltraEthernet.Cbfc.Vc:
+      description: |-
+        A CBFC virtual channel (VC). The position of the VC in the virtual_channels
+        list is its VC number (zero based). The number of VCs that can be configured
+        as lossless is implementation specific.
+      type: object
+      properties:
+        choice:
+          description: |-
+            The disposition of the virtual channel.
+
+            - best_effort: the VC does not use credits (best effort delivery).
+            - lossless: the VC uses CBFC credits for lossless delivery.
+          type: string
+          default: best_effort
+          x-field-uid: 1
+          x-enum:
+            best_effort:
+              x-field-uid: 1
+            lossless:
+              x-field-uid: 2
+        best_effort:
+          $ref: '#/components/schemas/UltraEthernet.Cbfc.Vc.BestEffort'
+          x-field-uid: 2
+        lossless:
+          $ref: '#/components/schemas/UltraEthernet.Cbfc.Vc.Lossless'
+          x-field-uid: 3
+        mapping:
+          description: |-
+            The packet header field values that classify packets into this virtual
+            channel.
+          $ref: '#/components/schemas/UltraEthernet.Cbfc.Vc.Mapping'
+          x-field-uid: 4
+
+    UltraEthernet.Cbfc.Vc.BestEffort:
+      description: |-
+        Best effort virtual channel settings. A best effort VC does not use CBFC
+        credits.
+      type: object
+
+    UltraEthernet.Cbfc.Vc.Lossless:
+      description: |-
+        Lossless virtual channel settings.
+      type: object
+      properties:
+        credit_limit:
+          description: |-
+            The maximum number of credits allowed for this lossless VC
+            (VC_CreditLimit, Table 5-14). Applies only when the credit_limit choice
+            of the direction is per_vc.
+          type: integer
+          format: uint32
+          maximum: 524287
+          default: 524287
+          x-field-uid: 1
+
+    UltraEthernet.Cbfc.Receiver.Vc:
+      description: |-
+        A CBFC receiver virtual channel (VC). The position of the VC in the
+        virtual_channels list is its VC number (zero based). The number of VCs that
+        can be configured as lossless is implementation specific.
+      type: object
+      properties:
+        choice:
+          description: |-
+            The disposition of the virtual channel.
+
+            - best_effort: the VC does not use credits (best effort delivery).
+            - lossless: the VC uses CBFC credits for lossless delivery.
+          type: string
+          default: best_effort
+          x-field-uid: 1
+          x-enum:
+            best_effort:
+              x-field-uid: 1
+            lossless:
+              x-field-uid: 2
+        best_effort:
+          $ref: '#/components/schemas/UltraEthernet.Cbfc.Vc.BestEffort'
+          x-field-uid: 2
+        lossless:
+          $ref: '#/components/schemas/UltraEthernet.Cbfc.Receiver.Vc.Lossless'
+          x-field-uid: 3
+        mapping:
+          description: |-
+            The packet header field values that classify packets into this virtual
+            channel.
+          $ref: '#/components/schemas/UltraEthernet.Cbfc.Vc.Mapping'
+          x-field-uid: 4
+
+    UltraEthernet.Cbfc.Receiver.Vc.Lossless:
+      description: |-
+        Lossless receiver virtual channel settings.
+      type: object
+      properties:
+        credit_limit:
+          description: |-
+            The maximum number of credits allowed for this lossless VC
+            (VC_CreditLimit, Table 5-14). Applies only when the credit_limit choice
+            of the direction is per_vc.
+          type: integer
+          format: uint32
+          maximum: 524287
+          default: 524287
+          x-field-uid: 1
+        drain_rate:
+          description: |-
+            When set, the receiver frees the buffer of this VC, and so returns credits
+            to the sender, at this rate, as a percentage of the port line rate. Used to
+            emulate a slow receiver and exercise credit exhaustion. When absent, the
+            receiver frees the buffer as fast as it receives.
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+          x-field-uid: 2
+
+    UltraEthernet.Cbfc.Vc.Mapping:
+      description: |-
+        The per virtual channel classifier values. Which classifier(s) are active for
+        the link is selected by the CBFC sender/receiver mapping and priority; this
+        object supplies the packet field values assigned to this VC for each classifier.
+        A given value may be assigned to at most one VC, because sender and receiver
+        must assign the same VC to any given packet.
+      type: object
+      properties:
+        vlan_pcp_dei:
+          description: |-
+            The mac.vlan.pcp_dei values mapped to this VC.
+          $ref: '#/components/schemas/UltraEthernet.Cbfc.Vc.Mapping.VlanPcpDei'
+          x-field-uid: 1
+        ipv4_dscp:
+          description: |-
+            The IPv4 ip.dscp values mapped to this VC.
+          $ref: '#/components/schemas/UltraEthernet.Cbfc.Vc.Mapping.Dscp'
+          x-field-uid: 2
+        ipv6_dscp:
+          description: |-
+            The IPv6 ip.dscp values mapped to this VC.
+          $ref: '#/components/schemas/UltraEthernet.Cbfc.Vc.Mapping.Dscp'
+          x-field-uid: 3
+        esun_cos:
+          description: |-
+            The ESUN CoS values mapped to this VC.
+          $ref: '#/components/schemas/UltraEthernet.Cbfc.Vc.Mapping.EsunCos'
+          x-field-uid: 4
+
+    UltraEthernet.Cbfc.Vc.Mapping.VlanPcpDei:
+      description: |-
+        VLAN PCP/DEI values that classify packets into this virtual channel.
+      type: object
+      properties:
+        pcp_dei0:
+          description: |-
+            The VLAN PCP values, with DEI = 0, mapped to this VC. Valid values are 0 to 7.
+          type: array
+          maxItems: 8
+          uniqueItems: true
+          items:
+            type: integer
+            format: uint32
+            maximum: 7
+          x-field-uid: 1
+        pcp_dei1:
+          description: |-
+            The VLAN PCP values, with DEI = 1, mapped to this VC. Valid values are 0 to 7.
+          type: array
+          maxItems: 8
+          uniqueItems: true
+          items:
+            type: integer
+            format: uint32
+            maximum: 7
+          x-field-uid: 2
+
+    UltraEthernet.Cbfc.Vc.Mapping.Dscp:
+      description: |-
+        IPv4/IPv6 DSCP values that classify packets into this virtual channel.
+      type: object
+      properties:
+        values:
+          description: |-
+            The DSCP values mapped to this VC. Valid values are 0 to 63.
+          type: array
+          maxItems: 64
+          uniqueItems: true
+          items:
+            type: integer
+            format: uint32
+            maximum: 63
+          x-field-uid: 1
+
+    UltraEthernet.Cbfc.Vc.Mapping.EsunCos:
+      description: |-
+        ESUN CoS values that classify packets into this virtual channel.
+      type: object
+      properties:
+        values:
+          description: |-
+            The ESUN CoS values mapped to this VC. Valid values are 0 to 7.
+          type: array
+          maxItems: 8
+          uniqueItems: true
+          items:
+            type: integer
+            format: uint32
+            maximum: 7
+          x-field-uid: 1
+
+    UltraEthernet.Impairment:
+      description: |-
+        Ultra Ethernet impairment configuration. Each nested object holds the
+        parameters for one impairment. The parameters are applied as part of the
+        configuration (set_config), while each impairment is started or stopped at
+        runtime using the control API (set_control_state) with the matching
+        impairment choice. Starting an impairment that is not configured here returns
+        an error.
+
+        The LLR impairments inject errors into the Link Layer Retry protocol and the CtlOS impairments
+        drop or delay the Control Ordered Sets that carry the LLR and CBFC messages.
+      type: object
+      properties:
+        llr_frame_sequence_jump:
+          description: |-
+            Inject a jump in the sequence number of transmitted LLR-eligible frames.
+          $ref: '#/components/schemas/UltraEthernet.Impairment.LlrFrameSequenceJump'
+          x-field-uid: 1
+        llr_frame_crc_error:
+          description: |-
+            Inject a CRC error into transmitted LLR-eligible frames.
+          $ref: '#/components/schemas/UltraEthernet.Impairment.LlrFrameCrcError'
+          x-field-uid: 2
+        llr_poisoned_crc_error:
+          description: |-
+            Inject a poisoned CRC (stomped CRC) into transmitted LLR-eligible frames.
+          $ref: '#/components/schemas/UltraEthernet.Impairment.LlrPoisonedCrcError'
+          x-field-uid: 3
+        llr_init_echo_incorrect_content:
+          description: |-
+            Inject incorrect content into transmitted LLR_INIT_ECHO Control Ordered
+            Sets.
+          $ref: '#/components/schemas/UltraEthernet.Impairment.LlrInitEchoIncorrectContent'
+          x-field-uid: 4
+        llr_generate_nack:
+          description: |-
+            Simulate received frame loss so the receiver generates an LLR_NACK.
+          $ref: '#/components/schemas/UltraEthernet.Impairment.LlrGenerateNack'
+          x-field-uid: 5
+        llr_ack_nack_incorrect_sequence_number:
+          description: |-
+            Inject an incorrect sequence number into transmitted LLR_ACK / LLR_NACK
+            Control Ordered Sets.
+          $ref: '#/components/schemas/UltraEthernet.Impairment.LlrAckNackIncorrectSequenceNumber'
+          x-field-uid: 6
+        llr_ack_sequence_freeze:
+          description: |-
+            Stop incrementing the sequence number carried in transmitted LLR_ACK
+            Control Ordered Sets.
+          $ref: '#/components/schemas/UltraEthernet.Impairment.LlrAckSequenceFreeze'
+          x-field-uid: 7
+        llr_tx_force_replay:
+          description: |-
+            Force the transmit LLR to replay frames from the replay buffer.
+          $ref: '#/components/schemas/UltraEthernet.Impairment.LlrTxForceReplay'
+          x-field-uid: 8
+        tx_ctl_os_drop:
+          description: |-
+            Drop selected transmitted Control Ordered Sets (CtlOS).
+          $ref: '#/components/schemas/UltraEthernet.Impairment.CtlOsDrop'
+          x-field-uid: 9
+        rx_ctl_os_drop:
+          description: |-
+            Drop selected received Control Ordered Sets (CtlOS).
+          $ref: '#/components/schemas/UltraEthernet.Impairment.CtlOsDrop'
+          x-field-uid: 10
+        tx_ctl_os_delay:
+          description: |-
+            Delay transmitted Control Ordered Sets (CtlOS).
+          $ref: '#/components/schemas/UltraEthernet.Impairment.TxCtlOsDelay'
+          x-field-uid: 11
+
+    UltraEthernet.Impairment.LlrFrameSequenceJump:
+      description: |-
+        Parameters for the LLR Frame Sequence Jump impairment. After skipping
+        skip_count LLR-eligible frames, the sequence number of the next transmitted
+        frame is offset by delta_error.
+      type: object
+      properties:
+        skip_count:
+          description: |-
+            The number of LLR-eligible frames to transmit normally before injecting the
+            sequence number jump.
+          type: integer
+          format: uint32
+          maximum: 524287
+          default: 0
+          x-field-uid: 1
+        delta_error:
+          description: |-
+            The amount by which the transmitted frame sequence number is jumped.
+          type: integer
+          format: uint32
+          minimum: 1
+          maximum: 524287
+          default: 1
+          x-field-uid: 2
+
+    UltraEthernet.Impairment.LlrFrameCrcError:
+      description: |-
+        Parameters for the LLR Frame CRC Error impairment. After skipping skip_count
+        LLR-eligible frames, a CRC error is injected into the next transmitted frame.
+      type: object
+      properties:
+        skip_count:
+          description: |-
+            The number of LLR-eligible frames to transmit normally before injecting the
+            CRC error.
+          type: integer
+          format: uint32
+          maximum: 524287
+          default: 0
+          x-field-uid: 1
+
+    UltraEthernet.Impairment.LlrPoisonedCrcError:
+      description: |-
+        Parameters for the LLR Poisoned CRC Error impairment. After skipping
+        skip_count LLR-eligible frames, a poisoned (stomped) CRC is injected into the
+        next transmitted frame.
+      type: object
+      properties:
+        skip_count:
+          description: |-
+            The number of LLR-eligible frames to transmit normally before injecting the
+            poisoned CRC.
+          type: integer
+          format: uint32
+          maximum: 524287
+          default: 0
+          x-field-uid: 1
+
+    UltraEthernet.Impairment.LlrInitEchoIncorrectContent:
+      description: |-
+        Parameters for the LLR INIT_ECHO Incorrect Content impairment. Selects which
+        field(s) of the transmitted LLR_INIT_ECHO Control Ordered Set carry incorrect
+        content.
+      type: object
+      properties:
+        incorrect_sequence_number:
+          description: |-
+            Transmit an incorrect sequence number in the LLR_INIT_ECHO.
+          type: boolean
+          default: true
+          x-field-uid: 1
+        incorrect_data_value:
+          description: |-
+            Transmit an incorrect data value in the LLR_INIT_ECHO.
+          type: boolean
+          default: true
+          x-field-uid: 2
+
+    UltraEthernet.Impairment.LlrGenerateNack:
+      description: |-
+        Parameters for the LLR Generate NACK (Rx Frame Drop) impairment. After
+        skipping skip_count received LLR-eligible frames, simulated_frame_loss_count
+        frames are dropped so that the receiver generates an LLR_NACK.
+      type: object
+      properties:
+        skip_count:
+          description: |-
+            The number of received LLR-eligible frames to accept normally before
+            simulating frame loss.
+          type: integer
+          format: uint32
+          maximum: 524287
+          default: 0
+          x-field-uid: 1
+        simulated_frame_loss_count:
+          description: |-
+            The number of consecutive received frames to drop to simulate loss.
+          type: integer
+          format: uint32
+          maximum: 524287
+          default: 1
+          x-field-uid: 2
+
+    UltraEthernet.Impairment.LlrAckNackIncorrectSequenceNumber:
+      description: |-
+        Parameters for the LLR ACK/NACK Incorrect Sequence Number impairment. After
+        skipping skip_count transmitted LLR_ACK / LLR_NACK Control Ordered Sets, the
+        sequence number of the next one of the selected type is offset by
+        delta_sequence_number.
+      type: object
+      properties:
+        skip_count:
+          description: |-
+            The number of transmitted LLR_ACK / LLR_NACK Control Ordered Sets to send
+            normally before injecting the incorrect sequence number.
+          type: integer
+          format: uint32
+          maximum: 524287
+          default: 0
+          x-field-uid: 1
+        ctl_os_type:
+          description: |-
+            The Control Ordered Set type whose sequence number is made incorrect.
+          type: string
+          default: ack
+          x-field-uid: 2
+          x-enum:
+            ack:
+              x-field-uid: 1
+            nack:
+              x-field-uid: 2
+        delta_sequence_number:
+          description: |-
+            The signed amount by which the transmitted sequence number is offset.
+          type: integer
+          format: int32
+          minimum: -524288
+          maximum: 524287
+          default: 1
+          x-field-uid: 3
+
+    UltraEthernet.Impairment.LlrAckSequenceFreeze:
+      description: |-
+        Parameters for the LLR ACK Sequence Freeze impairment. After skipping
+        skip_count transmitted LLR_ACK Control Ordered Sets, the sequence number
+        carried in the LLR_ACKs stops incrementing.
+      type: object
+      properties:
+        skip_count:
+          description: |-
+            The number of transmitted LLR_ACK Control Ordered Sets to send normally
+            before freezing the acknowledged sequence number.
+          type: integer
+          format: uint32
+          maximum: 524287
+          default: 0
+          x-field-uid: 1
+
+    UltraEthernet.Impairment.LlrTxForceReplay:
+      description: |-
+        Parameters for the LLR Tx Force Replay impairment. After skipping skip_count
+        transmitted LLR-eligible frames, the transmit LLR is forced to replay frames
+        held in the replay buffer.
+      type: object
+      properties:
+        skip_count:
+          description: |-
+            The number of transmitted LLR-eligible frames to send normally before
+            forcing a replay.
+          type: integer
+          format: uint32
+          maximum: 524287
+          default: 0
+          x-field-uid: 1
+
+    UltraEthernet.Impairment.CtlOsDrop:
+      description: |-
+        Parameters for the Control Ordered Set (CtlOS) Drop impairment. Selects which
+        CtlOS message types are dropped while the impairment is running. If no message
+        type is selected, no CtlOS is dropped. Used for both the transmit and receive
+        direction CtlOS drop impairments.
+      type: object
+      properties:
+        init_echo:
+          description: |-
+            Drop LLR_INIT_ECHO Control Ordered Sets.
+          type: boolean
+          default: false
+          x-field-uid: 1
+        init:
+          description: |-
+            Drop LLR_INIT Control Ordered Sets.
+          type: boolean
+          default: false
+          x-field-uid: 2
+        ack:
+          description: |-
+            Drop LLR_ACK Control Ordered Sets.
+          type: boolean
+          default: false
+          x-field-uid: 3
+        nack:
+          description: |-
+            Drop LLR_NACK Control Ordered Sets.
+          type: boolean
+          default: false
+          x-field-uid: 4
+        cf:
+          description: |-
+            Drop CBFC CF_Update Control Ordered Sets.
+          type: boolean
+          default: false
+          x-field-uid: 5
+
+    UltraEthernet.Impairment.TxCtlOsDelay:
+      description: |-
+        Parameters for the Tx Control Ordered Set (CtlOS) Delay impairment.
+      type: object
+      properties:
+        delay:
+          description: |-
+            The delay, in nanoseconds, applied to transmitted Control Ordered Sets.
+          type: integer
+          format: uint32
+          maximum: 10237
+          default: 100
+          x-field-uid: 1

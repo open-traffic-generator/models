@@ -34,8 +34,10 @@ components:
       description: >-
         Select the CFM PDU. The OpCode byte in the CFM common header is set
         automatically from the choice: ccm 1, lbr 2, lbm 3 (IEEE 802.1Q-2018
-        Clause 21), dmr 46 and dmm 47 (ITU-T G.8013/Y.1731 clause 9.15). OpCodes
-        1-31 are assigned by IEEE 802.1 and 32-63 by ITU-T G.8013/Y.1731.
+        Clause 21), dmr 46 and dmm 47 (ITU-T G.8013/Y.1731 clause 9.15), exm 48
+        (ITU-T G.8013/Y.1731 clause 9.21), slr 54 and slm 55 (ITU-T
+        G.8013/Y.1731 clause 9.19). OpCodes 1-31 are assigned by IEEE 802.1 and
+        32-63 by ITU-T G.8013/Y.1731.
       type: object
       properties:
         choice:
@@ -53,6 +55,12 @@ components:
               x-field-uid: 4
             dmr:
               x-field-uid: 5
+            exm:
+              x-field-uid: 6
+            slm:
+              x-field-uid: 7
+            slr:
+              x-field-uid: 8
         ccm:
           $ref: '#/components/schemas/Flow.Cfm.Ccm'
           x-field-uid: 2
@@ -68,6 +76,15 @@ components:
         dmr:
           $ref: '#/components/schemas/Flow.Cfm.Dmr'
           x-field-uid: 6
+        exm:
+          $ref: '#/components/schemas/Flow.Cfm.Exm'
+          x-field-uid: 7
+        slm:
+          $ref: '#/components/schemas/Flow.Cfm.Slm'
+          x-field-uid: 8
+        slr:
+          $ref: '#/components/schemas/Flow.Cfm.Slr'
+          x-field-uid: 9
     Flow.Cfm.Ccm:
       description: >-
         CCM is a multicast PDU used to detect continuity and configuration errors
@@ -549,6 +566,249 @@ components:
           type: boolean
           default: false
           x-field-uid: 1
+    Flow.Cfm.Exm:
+      description: >-
+        Experimental OAM Message (EXM, OpCode 48) is used for OAM operations
+        outside the scope of the standard and is intended for experimental
+        purposes only (ITU-T G.8013/Y.1731 clause 9.21). The implementation
+        sets OpCode 48 and TLV Offset 4 in the CFM common header and emits the
+        flags byte as zero (all bits reserved).
+
+        The EXM PDU body is a 3-octet Organizationally Unique Identifier (OUI)
+        followed by a 1-octet Sub-OpCode. The organization identified by the
+        OUI defines the Sub-OpCode namespace and any data carried in following
+        TLVs. All fields are sent as configured.
+      type: object
+      properties:
+        oui:
+          x-field-pattern:
+            description: >-
+              Organizationally Unique Identifier: a 3-octet value assigned by
+              the IEEE Registration Authority that identifies the organization
+              defining the Sub-OpCode namespace. Transmitted in network byte
+              order with the first assigned octet in the most significant byte.
+            format: integer
+            length: 24
+            default: 0
+            features: [count]
+          x-field-uid: 1
+        sub_opcode:
+          x-field-pattern:
+            description: >-
+              Vendor-defined selector that identifies the specific experimental
+              OAM operation. Values are defined by the organization identified
+              by the OUI.
+            format: integer
+            length: 8
+            default: 0
+            features: [count]
+          x-field-uid: 2
+        tlvs:
+          description: >-
+            Optional TLVs placed after the Sub-OpCode. Content is defined by
+            the organization identified by the OUI.
+          type: array
+          items:
+            $ref: '#/components/schemas/Flow.Cfm.Tlvs'
+          x-field-uid: 3
+        append_end_tlv:
+          description: >-
+            When true, the implementation appends an End TLV (Type 0,
+            IEEE 802.1Q-2018 Table 21-17) after all TLVs in the tlvs list.
+            Set to false only when testing DUT behaviour with a deliberately
+            missing End TLV.
+          type: boolean
+          default: true
+          x-field-uid: 4
+    Flow.Cfm.Slm:
+      description: >-
+        Synthetic Loss Message (SLM, OpCode 55) is sent by a MEP to a peer MEP
+        to measure frame loss using synthetic (test) frames rather than service
+        traffic (ITU-T G.8013/Y.1731 clause 8.2.1, PDU format clause 9.19).
+        The peer answers with a Synthetic Loss Reply (SLR, OpCode 54). The
+        implementation sets OpCode 55 and TLV Offset 16 in the CFM common
+        header and emits the flags byte as zero (all bits reserved).
+
+        A conforming SLM is sent in an Ethernet frame with EtherType 0x8902,
+        normally to the unicast MAC address of the peer MEP; set both in the
+        Ethernet header. RFC-style requirements (MUST / MUST NOT) described
+        for this PDU apply to a conforming frame. The model does not enforce
+        them, so any value the fields can encode may be configured for
+        conformance and negative testing.
+      type: object
+      properties:
+        src_mep_id:
+          x-field-pattern:
+            description: >-
+              Source MEP ID: identifier (1-8191, IEEE 802.1Q-2018 Clause 19.2)
+              of the MEP that originates the SLM.
+            format: integer
+            length: 16
+            default: 1
+            minimum: 1
+            maximum: 8191
+            features: [count]
+          x-field-uid: 1
+        reserved:
+          x-field-pattern:
+            description: >-
+              Reserved (ITU-T G.8013/Y.1731 clause 9.19): zero in a conforming
+              SLM. On the wire the responder repurposes these 2 octets for the
+              SLR Responder MEP ID. A non-zero value is sent as configured.
+            format: integer
+            length: 16
+            default: 0
+            features: [count]
+          x-field-uid: 2
+        test_id:
+          x-field-pattern:
+            description: >-
+              Test ID identifying the synthetic loss measurement session
+              (ITU-T G.8013/Y.1731 clause 9.19). The responder copies this
+              value into the SLR.
+            format: integer
+            length: 32
+            default: 0
+            features: [count]
+          x-field-uid: 3
+        tx_fcf:
+          x-field-pattern:
+            description: >-
+              TxFCf: the originator's cumulative count of SLM frames
+              transmitted up to and including this one, in the direction of
+              the responder (ITU-T G.8013/Y.1731 clause 9.19).
+            format: integer
+            length: 32
+            default: 0
+            features: [count]
+          x-field-uid: 4
+        reserved_tx_fcb:
+          x-field-pattern:
+            description: >-
+              Reserved for TxFCb (ITU-T G.8013/Y.1731 clause 9.19): zero in a
+              conforming SLM. The responder records its cumulative SLR
+              transmit count here when forming the SLR. A non-zero value is
+              sent as configured.
+            format: integer
+            length: 32
+            default: 0
+            features: [count]
+          x-field-uid: 5
+        tlvs:
+          description: >-
+            Optional TLVs placed after the SLM fields. In a conforming SLM
+            the Data TLV is used to pad the frame to the size under test.
+            Note the default TLV choice is sender_id, so choose data
+            explicitly.
+          type: array
+          items:
+            $ref: '#/components/schemas/Flow.Cfm.Tlvs'
+          x-field-uid: 6
+        append_end_tlv:
+          description: >-
+            When true, the implementation appends an End TLV (Type 0,
+            IEEE 802.1Q-2018 Table 21-17) after all TLVs in the tlvs list.
+            Set to false only when testing DUT behaviour with a deliberately
+            missing End TLV.
+          type: boolean
+          default: true
+          x-field-uid: 7
+    Flow.Cfm.Slr:
+      description: >-
+        Synthetic Loss Reply (SLR, OpCode 54) is sent by a MEP in reply to a
+        Synthetic Loss Message (SLM, OpCode 55) (ITU-T G.8013/Y.1731 clause
+        8.2.1, PDU format clause 9.19). The implementation sets OpCode 54 and
+        TLV Offset 16 in the CFM common header and emits the flags byte as
+        zero (all bits reserved).
+
+        A conforming SLR is sent in an Ethernet frame with EtherType 0x8902
+        to the unicast MAC address of the MEP that sent the SLM; set both in
+        the Ethernet header. All fields are sent as configured: an SLR flow
+        does not answer received SLMs, so it is for testing how a DUT that
+        sends SLMs handles replies with known test ID and frame counts. RFC-
+        style requirements (MUST / MUST NOT) described for this PDU apply to a
+        conforming frame. The model does not enforce them, so any value the
+        fields can encode may be configured for conformance and negative
+        testing.
+      type: object
+      properties:
+        src_mep_id:
+          x-field-pattern:
+            description: >-
+              Source MEP ID: a conforming SLR copies this value from the SLM
+              it answers (ITU-T G.8013/Y.1731 clause 9.19).
+            format: integer
+            length: 16
+            default: 1
+            minimum: 1
+            maximum: 8191
+            features: [count]
+          x-field-uid: 1
+        rsp_mep_id:
+          x-field-pattern:
+            description: >-
+              Responder MEP ID: identifier (1-8191, IEEE 802.1Q-2018 Clause
+              19.2) of the MEP that transmits the SLR. Carried in the 2 octets
+              that are Reserved in the SLM (ITU-T G.8013/Y.1731 clause 9.19).
+            format: integer
+            length: 16
+            default: 1
+            minimum: 1
+            maximum: 8191
+            features: [count]
+          x-field-uid: 2
+        test_id:
+          x-field-pattern:
+            description: >-
+              Test ID: a conforming SLR copies this value from the SLM it
+              answers (ITU-T G.8013/Y.1731 clause 9.19).
+            format: integer
+            length: 32
+            default: 0
+            features: [count]
+          x-field-uid: 3
+        tx_fcf:
+          x-field-pattern:
+            description: >-
+              TxFCf: a conforming SLR copies the originator's SLM TxFCf value
+              so the initiator can correlate near-end loss (ITU-T
+              G.8013/Y.1731 clause 9.19).
+            format: integer
+            length: 32
+            default: 0
+            features: [count]
+          x-field-uid: 4
+        tx_fcb:
+          x-field-pattern:
+            description: >-
+              TxFCb: the responder's cumulative count of SLR frames
+              transmitted up to and including this one, used by the
+              initiator to compute far-end loss (ITU-T G.8013/Y.1731
+              clause 9.19).
+            format: integer
+            length: 32
+            default: 0
+            features: [count]
+          x-field-uid: 5
+        tlvs:
+          description: >-
+            Optional TLVs placed after the SLR fields. A responder normally
+            returns the Data TLV of the SLM it answers, so set the same Data
+            TLV as the SLM to build a realistic reply. Note the default TLV
+            choice is sender_id, so choose data explicitly.
+          type: array
+          items:
+            $ref: '#/components/schemas/Flow.Cfm.Tlvs'
+          x-field-uid: 6
+        append_end_tlv:
+          description: >-
+            When true, the implementation appends an End TLV (Type 0,
+            IEEE 802.1Q-2018 Table 21-17) after all TLVs in the tlvs list.
+            Set to false only when testing DUT behaviour with a deliberately
+            missing End TLV.
+          type: boolean
+          default: true
+          x-field-uid: 7
     Flow.Cfm.Tlvs:
       description: >-
         CFM TLV entry. The Type byte (IEEE 802.1Q-2018 Table 21-17) is set

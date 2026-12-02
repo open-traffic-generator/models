@@ -95,6 +95,8 @@ components:
     UltraEthernet.Phy.TxControlOrderedSet:
       description: |-
         Transmit side Control Ordered Set (CtlOS) spacing and timing configuration.
+        CtlOS are 8-byte aligned, so an implementation may round spacing values up
+        to a multiple of 8 bytes.
       type: object
       properties:
         min_spacing:
@@ -164,6 +166,7 @@ components:
       description: |-
         Receive side Control Ordered Set (CtlOS) spacing checks. Each check is made
         only when its value is set; when a value is absent, that check is not made.
+        An implementation may round spacing values up to a multiple of 8 bytes.
       type: object
       properties:
         min_spacing:
@@ -321,6 +324,64 @@ components:
           type: boolean
           default: false
           x-field-uid: 11
+        init_data:
+          description: |-
+            The init_data carried in transmitted LLR_INIT CtlOS and echoed back in
+            LLR_INIT_ECHO (UE-Specification-1.0.3 Section 5.1.9.1.1).
+          $ref: '#/components/schemas/UltraEthernet.Llr.InitData'
+          x-field-uid: 12
+        initial_sequence:
+          description: |-
+            The initial transmit sequence number (tx_seq), carried as init_seq in the
+            first LLR_INIT CtlOS.
+          type: integer
+          format: uint32
+          maximum: 1048575
+          default: 0
+          x-field-uid: 13
+        replayed_frame_timestamp:
+          description: |-
+            The timestamp placed in a replayed frame that carries a transmit
+            timestamp.
+            - current: the time of the replay.
+            - original: the timestamp of the original transmission.
+          type: string
+          default: current
+          x-field-uid: 14
+          x-enum:
+            current:
+              x-field-uid: 1
+            original:
+              x-field-uid: 2
+
+    UltraEthernet.Llr.InitData:
+      description: |-
+        The 16-bit init_data of the LLR_INIT CtlOS. Its use by the sender is optional
+        and opaque to the receiver, which echoes it back.
+      type: object
+      properties:
+        choice:
+          description: |-
+            - timestamp: the sender places a timestamp in init_data and uses the echo
+              to measure the link round trip time (round_trip_time_ns).
+            - value: the sender places a fixed value in init_data; the round trip
+              time is not measured.
+          type: string
+          default: timestamp
+          x-field-uid: 1
+          x-enum:
+            timestamp:
+              x-field-uid: 1
+            value:
+              x-field-uid: 2
+        value:
+          description: |-
+            The fixed 16-bit init_data value.
+          type: integer
+          format: uint32
+          maximum: 65535
+          default: 0
+          x-field-uid: 2
 
     UltraEthernet.Cbfc:
       description: |-
@@ -370,7 +431,8 @@ components:
             The number of bytes represented by each credit.
             The specification requires support for 32, 64, 128, 256, 512, 1024 and
             2048 bytes. The sender's credit_size must be less than
-            or equal to the receiver's credit_size).
+            or equal to the receiver's credit_size. A value the implementation does
+            not support is an error.
           type: integer
           format: uint32
           minimum: 32
@@ -478,7 +540,8 @@ components:
             The number of bytes represented by each credit.
             The specification requires support for 32, 64, 128, 256, 512, 1024 and
             2048 bytes. The sender's credit_size must be less than
-            or equal to the receiver's credit_size.
+            or equal to the receiver's credit_size. A value the implementation does
+            not support is an error.
           type: integer
           format: uint32
           minimum: 32
@@ -567,7 +630,7 @@ components:
           type: array
           maxItems: 32
           items:
-            $ref: '#/components/schemas/UltraEthernet.Cbfc.Vc'
+            $ref: '#/components/schemas/UltraEthernet.Cbfc.Receiver.Vc'
           x-field-uid: 7
 
     UltraEthernet.Cbfc.CreditLimit:
@@ -680,6 +743,14 @@ components:
           format: mac
           default: '01:80:C2:00:00:01'
           x-field-uid: 5
+        llr_eligible:
+          description: |-
+            Marks CC_Update packets as LLR-eligible on a port that also runs LLR.
+            The specification requires CC_Update packets to be LLR-eligible (Section
+            5.2.9); false is intended for negative tests.
+          type: boolean
+          default: true
+          x-field-uid: 6
 
     UltraEthernet.Cbfc.Receiver.CcMessage:
       description: |-
@@ -770,6 +841,67 @@ components:
           maximum: 524287
           default: 524287
           x-field-uid: 1
+
+    UltraEthernet.Cbfc.Receiver.Vc:
+      description: |-
+        A CBFC receiver virtual channel (VC). The position of the VC in the
+        virtual_channels list is its VC number (zero based). The number of VCs that
+        can be configured as lossless is implementation specific.
+      type: object
+      properties:
+        choice:
+          description: |-
+            The disposition of the virtual channel.
+
+            - best_effort: the VC does not use credits (best effort delivery).
+            - lossless: the VC uses CBFC credits for lossless delivery.
+          type: string
+          default: best_effort
+          x-field-uid: 1
+          x-enum:
+            best_effort:
+              x-field-uid: 1
+            lossless:
+              x-field-uid: 2
+        best_effort:
+          $ref: '#/components/schemas/UltraEthernet.Cbfc.Vc.BestEffort'
+          x-field-uid: 2
+        lossless:
+          $ref: '#/components/schemas/UltraEthernet.Cbfc.Receiver.Vc.Lossless'
+          x-field-uid: 3
+        mapping:
+          description: |-
+            The packet header field values that classify packets into this virtual
+            channel.
+          $ref: '#/components/schemas/UltraEthernet.Cbfc.Vc.Mapping'
+          x-field-uid: 4
+
+    UltraEthernet.Cbfc.Receiver.Vc.Lossless:
+      description: |-
+        Lossless receiver virtual channel settings.
+      type: object
+      properties:
+        credit_limit:
+          description: |-
+            The maximum number of credits allowed for this lossless VC
+            (VC_CreditLimit, Table 5-14). Applies only when the credit_limit choice
+            of the direction is per_vc.
+          type: integer
+          format: uint32
+          maximum: 524287
+          default: 524287
+          x-field-uid: 1
+        drain_rate:
+          description: |-
+            When set, the receiver frees the buffer of this VC, and so returns credits
+            to the sender, at this rate, as a percentage of the port line rate. Used to
+            emulate a slow receiver and exercise credit exhaustion. When absent, the
+            receiver frees the buffer as fast as it receives.
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+          x-field-uid: 2
 
     UltraEthernet.Cbfc.Vc.Mapping:
       description: |-

@@ -14339,8 +14339,9 @@ message FlowCfm {
 
 // Select the CFM PDU. The OpCode byte in the CFM common header is set automatically
 // from the choice: ccm 1, lbr 2, lbm 3 (IEEE 802.1Q-2018 Clause 21), dmr 46 and dmm
-// 47 (ITU-T G.8013/Y.1731 clause 9.15). OpCodes 1-31 are assigned by IEEE 802.1 and
-// 32-63 by ITU-T G.8013/Y.1731.
+// 47 (ITU-T G.8013/Y.1731 clause 9.15), exm 48 (ITU-T G.8013/Y.1731 clause 9.21), slr
+// 54 and slm 55 (ITU-T G.8013/Y.1731 clause 9.19). OpCodes 1-31 are assigned by IEEE
+// 802.1 and 32-63 by ITU-T G.8013/Y.1731.
 message FlowCfmSelectOpCode {
 
   message Choice {
@@ -14351,6 +14352,9 @@ message FlowCfmSelectOpCode {
       lbr = 3;
       dmm = 4;
       dmr = 5;
+      exm = 6;
+      slm = 7;
+      slr = 8;
     }
   }
   // Description missing in models
@@ -14371,6 +14375,15 @@ message FlowCfmSelectOpCode {
 
   // Description missing in models
   FlowCfmDmr dmr = 6;
+
+  // Description missing in models
+  FlowCfmExm exm = 7;
+
+  // Description missing in models
+  FlowCfmSlm slm = 8;
+
+  // Description missing in models
+  FlowCfmSlr slr = 9;
 }
 
 // CCM is a multicast PDU used to detect continuity and configuration errors within
@@ -14660,6 +14673,111 @@ message FlowCfmPmFlags {
   // when false, on-demand (Type = 0).
   // default = False
   optional bool proactive = 1;
+}
+
+// Experimental OAM Message (EXM, OpCode 48) is used for OAM operations outside the
+// scope of the standard and is intended for experimental purposes only (ITU-T G.8013/Y.1731
+// clause 9.21). The implementation sets OpCode 48 and TLV Offset 4 in the CFM common
+// header and emits the flags byte as zero (all bits reserved).
+// The EXM PDU body is a 3-octet Organizationally Unique Identifier (OUI) followed by
+// a 1-octet Sub-OpCode. The organization identified by the OUI defines the Sub-OpCode
+// namespace and any data carried in following TLVs. All fields are sent as configured.
+message FlowCfmExm {
+
+  // Description missing in models
+  PatternFlowCfmExmOui oui = 1;
+
+  // Description missing in models
+  PatternFlowCfmExmSubOpcode sub_opcode = 2;
+
+  // Optional TLVs placed after the Sub-OpCode. Content is defined by the organization
+  // identified by the OUI.
+  repeated FlowCfmTlvs tlvs = 3;
+
+  // When true, the implementation appends an End TLV (Type 0, IEEE 802.1Q-2018 Table
+  // 21-17) after all TLVs in the tlvs list. Set to false only when testing DUT behaviour
+  // with a deliberately missing End TLV.
+  // default = True
+  optional bool append_end_tlv = 4;
+}
+
+// Synthetic Loss Message (SLM, OpCode 55) is sent by a MEP to a peer MEP to measure
+// frame loss using synthetic (test) frames rather than service traffic (ITU-T G.8013/Y.1731
+// clause 8.2.1, PDU format clause 9.19). The peer answers with a Synthetic Loss Reply
+// (SLR, OpCode 54). The implementation sets OpCode 55 and TLV Offset 16 in the CFM
+// common header and emits the flags byte as zero (all bits reserved).
+// A conforming SLM is sent in an Ethernet frame with EtherType 0x8902, normally to
+// the unicast MAC address of the peer MEP; set both in the Ethernet header. RFC-style
+// requirements (MUST / MUST NOT) described for this PDU apply to a conforming frame.
+// The model does not enforce them, so any value the fields can encode may be configured
+// for conformance and negative testing.
+message FlowCfmSlm {
+
+  // Description missing in models
+  PatternFlowCfmSlmSrcMepId src_mep_id = 1;
+
+  // Description missing in models
+  PatternFlowCfmSlmReserved reserved = 2;
+
+  // Description missing in models
+  PatternFlowCfmSlmTestId test_id = 3;
+
+  // Description missing in models
+  PatternFlowCfmSlmTxFcf tx_fcf = 4;
+
+  // Description missing in models
+  PatternFlowCfmSlmReservedTxFcb reserved_tx_fcb = 5;
+
+  // Optional TLVs placed after the SLM fields. In a conforming SLM the Data TLV is used
+  // to pad the frame to the size under test. Note the default TLV choice is sender_id,
+  // so choose data explicitly.
+  repeated FlowCfmTlvs tlvs = 6;
+
+  // When true, the implementation appends an End TLV (Type 0, IEEE 802.1Q-2018 Table
+  // 21-17) after all TLVs in the tlvs list. Set to false only when testing DUT behaviour
+  // with a deliberately missing End TLV.
+  // default = True
+  optional bool append_end_tlv = 7;
+}
+
+// Synthetic Loss Reply (SLR, OpCode 54) is sent by a MEP in reply to a Synthetic Loss
+// Message (SLM, OpCode 55) (ITU-T G.8013/Y.1731 clause 8.2.1, PDU format clause 9.19).
+// The implementation sets OpCode 54 and TLV Offset 16 in the CFM common header and
+// emits the flags byte as zero (all bits reserved).
+// A conforming SLR is sent in an Ethernet frame with EtherType 0x8902 to the unicast
+// MAC address of the MEP that sent the SLM; set both in the Ethernet header. All fields
+// are sent as configured: an SLR flow does not answer received SLMs, so it is for testing
+// how a DUT that sends SLMs handles replies with known test ID and frame counts. RFC-
+// style requirements (MUST / MUST NOT) described for this PDU apply to a conforming
+// frame. The model does not enforce them, so any value the fields can encode may be
+// configured for conformance and negative testing.
+message FlowCfmSlr {
+
+  // Description missing in models
+  PatternFlowCfmSlrSrcMepId src_mep_id = 1;
+
+  // Description missing in models
+  PatternFlowCfmSlrRspMepId rsp_mep_id = 2;
+
+  // Description missing in models
+  PatternFlowCfmSlrTestId test_id = 3;
+
+  // Description missing in models
+  PatternFlowCfmSlrTxFcf tx_fcf = 4;
+
+  // Description missing in models
+  PatternFlowCfmSlrTxFcb tx_fcb = 5;
+
+  // Optional TLVs placed after the SLR fields. A responder normally returns the Data
+  // TLV of the SLM it answers, so set the same Data TLV as the SLM to build a realistic
+  // reply. Note the default TLV choice is sender_id, so choose data explicitly.
+  repeated FlowCfmTlvs tlvs = 6;
+
+  // When true, the implementation appends an End TLV (Type 0, IEEE 802.1Q-2018 Table
+  // 21-17) after all TLVs in the tlvs list. Set to false only when testing DUT behaviour
+  // with a deliberately missing End TLV.
+  // default = True
+  optional bool append_end_tlv = 7;
 }
 
 // CFM TLV entry. The Type byte (IEEE 802.1Q-2018 Table 21-17) is set automatically
@@ -42442,6 +42560,587 @@ message PatternFlowCfmDmrReservedForDmrReceiver {
 
   // Description missing in models
   PatternFlowCfmDmrReservedForDmrReceiverCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowCfmExmOuiCounter {
+
+  // Description missing in models
+  // default = 0
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Organizationally Unique Identifier: a 3-octet value assigned by the IEEE Registration
+// Authority that identifies the organization defining the Sub-OpCode namespace. Transmitted
+// in network byte order with the first assigned octet in the most significant byte.
+message PatternFlowCfmExmOui {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 0
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [0]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowCfmExmOuiCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowCfmExmOuiCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowCfmExmSubOpcodeCounter {
+
+  // Description missing in models
+  // default = 0
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Vendor-defined selector that identifies the specific experimental OAM operation.
+// Values are defined by the organization identified by the OUI.
+message PatternFlowCfmExmSubOpcode {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 0
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [0]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowCfmExmSubOpcodeCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowCfmExmSubOpcodeCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowCfmSlmSrcMepIdCounter {
+
+  // Description missing in models
+  // default = 1
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Source MEP ID: identifier (1-8191, IEEE 802.1Q-2018 Clause 19.2) of the MEP that
+// originates the SLM.
+message PatternFlowCfmSlmSrcMepId {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [1]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowCfmSlmSrcMepIdCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowCfmSlmSrcMepIdCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowCfmSlmReservedCounter {
+
+  // Description missing in models
+  // default = 0
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Reserved (ITU-T G.8013/Y.1731 clause 9.19): zero in a conforming SLM. On the wire
+// the responder repurposes these 2 octets for the SLR Responder MEP ID. A non-zero
+// value is sent as configured.
+message PatternFlowCfmSlmReserved {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 0
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [0]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowCfmSlmReservedCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowCfmSlmReservedCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowCfmSlmTestIdCounter {
+
+  // Description missing in models
+  // default = 0
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Test ID identifying the synthetic loss measurement session (ITU-T G.8013/Y.1731 clause
+// 9.19). The responder copies this value into the SLR.
+message PatternFlowCfmSlmTestId {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 0
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [0]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowCfmSlmTestIdCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowCfmSlmTestIdCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowCfmSlmTxFcfCounter {
+
+  // Description missing in models
+  // default = 0
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// TxFCf: the originator's cumulative count of SLM frames transmitted up to and including
+// this one, in the direction of the responder (ITU-T G.8013/Y.1731 clause 9.19).
+message PatternFlowCfmSlmTxFcf {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 0
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [0]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowCfmSlmTxFcfCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowCfmSlmTxFcfCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowCfmSlmReservedTxFcbCounter {
+
+  // Description missing in models
+  // default = 0
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Reserved for TxFCb (ITU-T G.8013/Y.1731 clause 9.19): zero in a conforming SLM. The
+// responder records its cumulative SLR transmit count here when forming the SLR. A
+// non-zero value is sent as configured.
+message PatternFlowCfmSlmReservedTxFcb {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 0
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [0]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowCfmSlmReservedTxFcbCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowCfmSlmReservedTxFcbCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowCfmSlrSrcMepIdCounter {
+
+  // Description missing in models
+  // default = 1
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Source MEP ID: a conforming SLR copies this value from the SLM it answers (ITU-T
+// G.8013/Y.1731 clause 9.19).
+message PatternFlowCfmSlrSrcMepId {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [1]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowCfmSlrSrcMepIdCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowCfmSlrSrcMepIdCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowCfmSlrRspMepIdCounter {
+
+  // Description missing in models
+  // default = 1
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Responder MEP ID: identifier (1-8191, IEEE 802.1Q-2018 Clause 19.2) of the MEP that
+// transmits the SLR. Carried in the 2 octets that are Reserved in the SLM (ITU-T G.8013/Y.1731
+// clause 9.19).
+message PatternFlowCfmSlrRspMepId {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [1]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowCfmSlrRspMepIdCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowCfmSlrRspMepIdCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowCfmSlrTestIdCounter {
+
+  // Description missing in models
+  // default = 0
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Test ID: a conforming SLR copies this value from the SLM it answers (ITU-T G.8013/Y.1731
+// clause 9.19).
+message PatternFlowCfmSlrTestId {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 0
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [0]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowCfmSlrTestIdCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowCfmSlrTestIdCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowCfmSlrTxFcfCounter {
+
+  // Description missing in models
+  // default = 0
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// TxFCf: a conforming SLR copies the originator's SLM TxFCf value so the initiator
+// can correlate near-end loss (ITU-T G.8013/Y.1731 clause 9.19).
+message PatternFlowCfmSlrTxFcf {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 0
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [0]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowCfmSlrTxFcfCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowCfmSlrTxFcfCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowCfmSlrTxFcbCounter {
+
+  // Description missing in models
+  // default = 0
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// TxFCb: the responder's cumulative count of SLR frames transmitted up to and including
+// this one, used by the initiator to compute far-end loss (ITU-T G.8013/Y.1731 clause
+// 9.19).
+message PatternFlowCfmSlrTxFcb {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 0
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [0]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowCfmSlrTxFcbCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowCfmSlrTxFcbCounter decrement = 6;
 }
 
 // integer counter pattern

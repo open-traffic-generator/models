@@ -18878,12 +18878,8 @@ components:
         sub_opcode:
           x-field-uid: 2
           $ref: '#/components/schemas/Pattern.Flow.Cfm.Exm.SubOpcode'
-        tlvs:
-          description: |-
-            Optional TLVs placed after the Sub-OpCode. Content is defined by the organization identified by the OUI.
-          type: array
-          items:
-            $ref: '#/components/schemas/Flow.Cfm.Tlvs'
+        data:
+          $ref: '#/components/schemas/Flow.Cfm.ExperimentalData'
           x-field-uid: 3
         append_end_tlv:
           description: |-
@@ -18903,12 +18899,8 @@ components:
         sub_opcode:
           x-field-uid: 2
           $ref: '#/components/schemas/Pattern.Flow.Cfm.Exr.SubOpcode'
-        tlvs:
-          description: |-
-            Optional TLVs placed after the Sub-OpCode. Content is defined by the organization identified by the OUI.
-          type: array
-          items:
-            $ref: '#/components/schemas/Flow.Cfm.Tlvs'
+        data:
+          $ref: '#/components/schemas/Flow.Cfm.ExperimentalData'
           x-field-uid: 3
         append_end_tlv:
           description: |-
@@ -18925,18 +18917,18 @@ components:
         src_mep_id:
           x-field-uid: 1
           $ref: '#/components/schemas/Pattern.Flow.Cfm.Slm.SrcMepId'
-        reserved:
+        reserved1:
           x-field-uid: 2
-          $ref: '#/components/schemas/Pattern.Flow.Cfm.Slm.Reserved'
+          $ref: '#/components/schemas/Pattern.Flow.Cfm.Slm.Reserved1'
         test_id:
           x-field-uid: 3
           $ref: '#/components/schemas/Pattern.Flow.Cfm.Slm.TestId'
         tx_fcf:
           x-field-uid: 4
           $ref: '#/components/schemas/Pattern.Flow.Cfm.Slm.TxFcf'
-        reserved_tx_fcb:
+        reserved2:
           x-field-uid: 5
-          $ref: '#/components/schemas/Pattern.Flow.Cfm.Slm.ReservedTxFcb'
+          $ref: '#/components/schemas/Pattern.Flow.Cfm.Slm.Reserved2'
         tlvs:
           description: |-
             Optional TLVs placed after the SLM fields. A Data TLV may be used to pad the frame to the size under test. Note the default TLV choice is sender_id, so choose data explicitly.
@@ -18984,6 +18976,37 @@ components:
           type: boolean
           default: true
           x-field-uid: 7
+    Flow.Cfm.ExperimentalData:
+      description: |-
+        Content of the experimental PDU body after the Sub-OpCode: the EXM / EXR Data of ITU-T G.8013/Y.1731 clauses 9.17.1 and 9.18.1, whose format and length are defined by the organization identified by the OUI and need not be TLV-encoded. Choose raw_data for octets that are not TLV-encoded, or tlvs for one or more TLVs. The implementation derives the TLV Offset in the CFM common header from the choice: 4 plus the number of raw_data octets, or 4 when TLVs start directly after the Sub-OpCode.
+      type: object
+      properties:
+        choice:
+          type: string
+          default: raw_data
+          x-enum:
+            raw_data:
+              x-field-uid: 1
+            tlvs:
+              x-field-uid: 2
+          x-field-uid: 1
+          enum:
+          - raw_data
+          - tlvs
+        raw_data:
+          description: |-
+            Raw data octets placed between the Sub-OpCode and the End TLV, not TLV-encoded. Hex string: two characters per octet, even length, no spaces or colons, case-insensitive. The implementation sets the TLV Offset to 4 plus the number of octets here, and the offset is one octet, so at most 251 octets may be configured. When empty, no data octets are sent and the TLV Offset is 4.
+          type: string
+          format: hex
+          default: ''
+          x-field-uid: 2
+        tlvs:
+          description: |-
+            TLVs placed directly after the Sub-OpCode, so the TLV Offset stays 4. Their content and meaning are defined by the organization identified by the OUI. Note the default TLV choice is sender_id, so choose another type explicitly when needed.
+          type: array
+          items:
+            $ref: '#/components/schemas/Flow.Cfm.Tlvs'
+          x-field-uid: 3
     Flow.Cfm.Tlvs:
       description: |-
         CFM TLV entry. The Type byte (IEEE 802.1Q-2018 Table 21-17) is set automatically from the choice: Sender ID=1, Port Status=2, Data=3, Interface Status=4. Length (2 octets) and Value are defined per TLV type.
@@ -19285,7 +19308,7 @@ components:
           x-field-uid: 2
         value:
           description: |-
-            Optional value defined by the organization. Hex string, two characters per octet, no 0x, spaces or colons.
+            Optional value defined by the organization. Hex string, two characters per octet, no spaces or colons.
           type: string
           format: hex
           x-field-uid: 3
@@ -19304,7 +19327,7 @@ components:
           x-field-uid: 1
         value:
           description: |-
-            TLV value. Hex string, two characters per octet, no 0x, spaces or colons. The parent TLV length is auto-derived from its octet count.
+            TLV value. Hex string, two characters per octet, no spaces or colons. The parent TLV length is auto-derived from its octet count.
           type: string
           format: hex
           default: '00'
@@ -63754,7 +63777,7 @@ components:
         decrement:
           $ref: '#/components/schemas/Pattern.Flow.Cfm.Slm.SrcMepId.Counter'
           x-field-uid: 6
-    Pattern.Flow.Cfm.Slm.Reserved.Counter:
+    Pattern.Flow.Cfm.Slm.Reserved1.Counter:
       description: |-
         integer counter pattern
       type: object
@@ -63777,7 +63800,7 @@ components:
           default: 1
           format: uint32
           maximum: 65536
-    Pattern.Flow.Cfm.Slm.Reserved:
+    Pattern.Flow.Cfm.Slm.Reserved1:
       description: |-
         Reserved (ITU-T G.8013/Y.1731 clause 9.22): zero in a conforming SLM. On the wire the responder repurposes these 2 octets for the SLR Responder MEP ID. A non-zero value is sent as configured.
       type: object
@@ -63816,10 +63839,10 @@ components:
           default:
           - 0
         increment:
-          $ref: '#/components/schemas/Pattern.Flow.Cfm.Slm.Reserved.Counter'
+          $ref: '#/components/schemas/Pattern.Flow.Cfm.Slm.Reserved1.Counter'
           x-field-uid: 5
         decrement:
-          $ref: '#/components/schemas/Pattern.Flow.Cfm.Slm.Reserved.Counter'
+          $ref: '#/components/schemas/Pattern.Flow.Cfm.Slm.Reserved1.Counter'
           x-field-uid: 6
     Pattern.Flow.Cfm.Slm.TestId.Counter:
       description: |-
@@ -63945,7 +63968,7 @@ components:
         decrement:
           $ref: '#/components/schemas/Pattern.Flow.Cfm.Slm.TxFcf.Counter'
           x-field-uid: 6
-    Pattern.Flow.Cfm.Slm.ReservedTxFcb.Counter:
+    Pattern.Flow.Cfm.Slm.Reserved2.Counter:
       description: |-
         integer counter pattern
       type: object
@@ -63965,7 +63988,7 @@ components:
           x-field-uid: 3
           default: 1
           format: uint32
-    Pattern.Flow.Cfm.Slm.ReservedTxFcb:
+    Pattern.Flow.Cfm.Slm.Reserved2:
       description: |-
         Reserved for TxFCb (ITU-T G.8013/Y.1731 clause 9.22): zero in a conforming SLM. The responder records its cumulative SLR transmit count here when forming the SLR. A non-zero value is sent as configured.
       type: object
@@ -64002,10 +64025,10 @@ components:
           default:
           - 0
         increment:
-          $ref: '#/components/schemas/Pattern.Flow.Cfm.Slm.ReservedTxFcb.Counter'
+          $ref: '#/components/schemas/Pattern.Flow.Cfm.Slm.Reserved2.Counter'
           x-field-uid: 5
         decrement:
-          $ref: '#/components/schemas/Pattern.Flow.Cfm.Slm.ReservedTxFcb.Counter'
+          $ref: '#/components/schemas/Pattern.Flow.Cfm.Slm.Reserved2.Counter'
           x-field-uid: 6
     Pattern.Flow.Cfm.Slr.SrcMepId.Counter:
       description: |-

@@ -14747,9 +14747,8 @@ message FlowCfmExm {
   // Description missing in models
   PatternFlowCfmExmSubOpcode sub_opcode = 2;
 
-  // Optional TLVs placed after the Sub-OpCode. Content is defined by the organization
-  // identified by the OUI.
-  repeated FlowCfmTlvs tlvs = 3;
+  // Description missing in models
+  FlowCfmExperimentalData data = 3;
 
   // When true, the implementation appends an End TLV (Type 0, IEEE 802.1Q-2018 Table
   // 21-17) after all TLVs in the tlvs list. Set to false only when testing DUT behaviour
@@ -14776,9 +14775,8 @@ message FlowCfmExr {
   // Description missing in models
   PatternFlowCfmExrSubOpcode sub_opcode = 2;
 
-  // Optional TLVs placed after the Sub-OpCode. Content is defined by the organization
-  // identified by the OUI.
-  repeated FlowCfmTlvs tlvs = 3;
+  // Description missing in models
+  FlowCfmExperimentalData data = 3;
 
   // When true, the implementation appends an End TLV (Type 0, IEEE 802.1Q-2018 Table
   // 21-17) after all TLVs in the tlvs list. Set to false only when testing DUT behaviour
@@ -14803,7 +14801,7 @@ message FlowCfmSlm {
   PatternFlowCfmSlmSrcMepId src_mep_id = 1;
 
   // Description missing in models
-  PatternFlowCfmSlmReserved reserved = 2;
+  PatternFlowCfmSlmReserved1 reserved1 = 2;
 
   // Description missing in models
   PatternFlowCfmSlmTestId test_id = 3;
@@ -14812,7 +14810,7 @@ message FlowCfmSlm {
   PatternFlowCfmSlmTxFcf tx_fcf = 4;
 
   // Description missing in models
-  PatternFlowCfmSlmReservedTxFcb reserved_tx_fcb = 5;
+  PatternFlowCfmSlmReserved2 reserved2 = 5;
 
   // Optional TLVs placed after the SLM fields. A Data TLV may be used to pad the frame
   // to the size under test. Note the default TLV choice is sender_id, so choose data
@@ -14865,6 +14863,39 @@ message FlowCfmSlr {
   // with a deliberately missing End TLV.
   // default = True
   optional bool append_end_tlv = 7;
+}
+
+// Content of the experimental PDU body after the Sub-OpCode: the EXM / EXR Data of
+// ITU-T G.8013/Y.1731 clauses 9.17.1 and 9.18.1, whose format and length are defined
+// by the organization identified by the OUI and need not be TLV-encoded. Choose raw_data
+// for octets that are not TLV-encoded, or tlvs for one or more TLVs. The implementation
+// derives the TLV Offset in the CFM common header from the choice: 4 plus the number
+// of raw_data octets, or 4 when TLVs start directly after the Sub-OpCode.
+message FlowCfmExperimentalData {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      raw_data = 1;
+      tlvs = 2;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.raw_data
+  optional Choice.Enum choice = 1;
+
+  // Raw data octets placed between the Sub-OpCode and the End TLV, not TLV-encoded. Hex
+  // string: two characters per octet, even length, no spaces or colons, case-insensitive.
+  // The implementation sets the TLV Offset to 4 plus the number of octets here, and the
+  // offset is one octet, so at most 251 octets may be configured. When empty, no data
+  // octets are sent and the TLV Offset is 4.
+  // default =
+  optional string raw_data = 2;
+
+  // TLVs placed directly after the Sub-OpCode, so the TLV Offset stays 4. Their content
+  // and meaning are defined by the organization identified by the OUI. Note the default
+  // TLV choice is sender_id, so choose another type explicitly when needed.
+  repeated FlowCfmTlvs tlvs = 3;
 }
 
 // CFM TLV entry. The Type byte (IEEE 802.1Q-2018 Table 21-17) is set automatically
@@ -15090,7 +15121,7 @@ message FlowCfmOrganizationSpecificTlv {
   optional uint32 sub_type = 2;
 
   // Optional value defined by the organization. Hex string, two characters per octet,
-  // no 0x, spaces or colons.
+  // no spaces or colons.
   optional string value = 3;
 }
 
@@ -15104,7 +15135,7 @@ message FlowCfmCustomTlv {
   // default = 64
   optional uint32 type = 1;
 
-  // TLV value. Hex string, two characters per octet, no 0x, spaces or colons. The parent
+  // TLV value. Hex string, two characters per octet, no spaces or colons. The parent
   // TLV length is auto-derived from its octet count.
   // default = 00
   optional string value = 2;
@@ -45751,7 +45782,7 @@ message PatternFlowCfmSlmSrcMepId {
 }
 
 // integer counter pattern
-message PatternFlowCfmSlmReservedCounter {
+message PatternFlowCfmSlmReserved1Counter {
 
   // Description missing in models
   // default = 0
@@ -45769,7 +45800,7 @@ message PatternFlowCfmSlmReservedCounter {
 // Reserved (ITU-T G.8013/Y.1731 clause 9.22): zero in a conforming SLM. On the wire
 // the responder repurposes these 2 octets for the SLR Responder MEP ID. A non-zero
 // value is sent as configured.
-message PatternFlowCfmSlmReserved {
+message PatternFlowCfmSlmReserved1 {
 
   message Choice {
     enum Enum {
@@ -45793,10 +45824,10 @@ message PatternFlowCfmSlmReserved {
   repeated uint32 values = 3;
 
   // Description missing in models
-  PatternFlowCfmSlmReservedCounter increment = 5;
+  PatternFlowCfmSlmReserved1Counter increment = 5;
 
   // Description missing in models
-  PatternFlowCfmSlmReservedCounter decrement = 6;
+  PatternFlowCfmSlmReserved1Counter decrement = 6;
 }
 
 // integer counter pattern
@@ -45896,7 +45927,7 @@ message PatternFlowCfmSlmTxFcf {
 }
 
 // integer counter pattern
-message PatternFlowCfmSlmReservedTxFcbCounter {
+message PatternFlowCfmSlmReserved2Counter {
 
   // Description missing in models
   // default = 0
@@ -45914,7 +45945,7 @@ message PatternFlowCfmSlmReservedTxFcbCounter {
 // Reserved for TxFCb (ITU-T G.8013/Y.1731 clause 9.22): zero in a conforming SLM. The
 // responder records its cumulative SLR transmit count here when forming the SLR. A
 // non-zero value is sent as configured.
-message PatternFlowCfmSlmReservedTxFcb {
+message PatternFlowCfmSlmReserved2 {
 
   message Choice {
     enum Enum {
@@ -45938,10 +45969,10 @@ message PatternFlowCfmSlmReservedTxFcb {
   repeated uint32 values = 3;
 
   // Description missing in models
-  PatternFlowCfmSlmReservedTxFcbCounter increment = 5;
+  PatternFlowCfmSlmReserved2Counter increment = 5;
 
   // Description missing in models
-  PatternFlowCfmSlmReservedTxFcbCounter decrement = 6;
+  PatternFlowCfmSlmReserved2Counter decrement = 6;
 }
 
 // integer counter pattern

@@ -12,6 +12,17 @@ components:
         to form an LDP session. All sessions of this router use the session
         parameters configured here (label space, label advertisement mode,
         keepalive and graceful restart).
+        The router advertises the IPv4 addresses of the interfaces it runs
+        discovery on in Address messages (RFC 5036 Sections 2.7 and 3.5.5), so
+        that a peer can tell when this router is the next hop for a FEC.
+        RFC 5036 Section 2.5.2 asks that all Hellos of one label space carry
+        the same transport address, so that link and targeted adjacencies to
+        one peer lead to one session (RFC 5036 Section 2.5.5). The transport
+        address is not configured; which address of the device is used is
+        implementation-specific. The targeted peers of a router should all use
+        the same ipv4_name. A peer should be able to reach the transport
+        address of this router; if it cannot, the adjacency comes up and the
+        session does not.
       type: object
       required: [name, lsr_id]
       properties:
@@ -20,13 +31,12 @@ components:
           x-field-uid: 1
         lsr_id:
           description: >-
-            The 4-octet LSR ID, the first part of the 6-octet LDP Identifier
-            (RFC 5036 Section 2.2.2). It must be globally unique in the network
-            and is normally the address of an IPv4 loopback of this device.
-            An implementation that uses one router ID per emulated device
-            requires lsr_id to be equal to any other router ID configured on the
-            same device, such as Device.BgpRouter.router_id or a custom
-            OSPFv2 / OSPFv3 router ID, and rejects a mismatch.
+            The 4-octet LSR ID, the first part of the LDP Identifier (RFC 5036
+            Section 2.2.2). It should be unique in the network and is normally
+            the address of an IPv4 loopback of this device. It may differ from
+            other router IDs of the device, such as Device.BgpRouter.router_id;
+            an implementation that supports only one router ID per device may
+            reject a mismatch.
           type: string
           format: ipv4
           x-field-uid: 2
@@ -51,6 +61,11 @@ components:
             advertised to every peer without a request (A bit = 0).
             downstream_on_demand - a label for a FEC is advertised to a peer
             only after that peer sends a Label Request for it (A bit = 1).
+            This is a proposal. If the two routers on an Ethernet link propose
+            different modes, downstream unsolicited is used, or the router that
+            cannot accept it rejects the session (RFC 5036 Section 3.5.3).
+            Whether this router itself sends Label Requests, and for which
+            FECs, is implementation-specific.
           type: string
           default: downstream_unsolicited
           x-enum:
@@ -89,6 +104,8 @@ components:
             When present, LDP graceful restart (RFC 3478) is enabled and the
             Fault Tolerant Session TLV is included in the Initialization message.
             Omit to disable graceful restart.
+            RFC 3478 specifies graceful restart for downstream unsolicited
+            label distribution only (RFC 3478 Section 1).
           $ref: '#/components/schemas/Ldp.GracefulRestart'
           x-field-uid: 7
         ipv4_interfaces:
@@ -118,20 +135,20 @@ components:
 
     Ldp.GracefulRestart:
       description: >-
-        LDP graceful restart parameters (RFC 3478). When this object is present,
-        the emulated LSR includes the Fault Tolerant (FT) Session TLV (type
-        0x0503) with the L flag set in its Initialization message (RFC 3478
-        Section 2). Both timers are configured in seconds; they are carried in
-        milliseconds on the wire, and the implementation converts them.
+        LDP graceful restart (RFC 3478). When present, the router sends the
+        Fault Tolerant Session TLV with the L flag set in its Initialization
+        message (RFC 3478 Section 2). Both timers are in seconds in this model
+        and in milliseconds on the wire. The maximum of 3600 seconds is a limit
+        of this model, not of the RFC.
       type: object
       properties:
         reconnect_time:
           description: >-
-            The FT Reconnect Timeout in seconds advertised in the FT Session TLV
-            (RFC 3478 Section 2): the time the peer should wait for this LSR to
-            re-establish the session after a restart. A value of 0 indicates
-            that this LSR does not preserve its forwarding state across a
-            restart.
+            The time in seconds the peer should wait for this router to
+            re-establish the session after a restart (RFC 3478 Section 2). 0
+            means this router does not keep its forwarding state across a
+            restart, so the peer does not keep its labels and the restart is
+            not graceful.
           type: integer
           format: uint32
           maximum: 3600
@@ -139,10 +156,16 @@ components:
           x-field-uid: 1
         recovery_time:
           description: >-
-            The Recovery Time in seconds advertised in the FT Session TLV after
-            a restart (RFC 3478 Section 2): the time for which this LSR retains
-            the MPLS forwarding state it preserved across the restart. A value
-            of 0 indicates that the forwarding state was not preserved.
+            The time in seconds this router keeps the MPLS forwarding state it
+            preserved across a restart (the MPLS Forwarding State Holding
+            timer, RFC 3478 Section 3.1). The Recovery Time advertised in the
+            Initialization message after a restart is the remaining time of
+            this timer (RFC 3478 Section 3.1). RFC 3478 defines the Recovery
+            Time only for a restarting router (RFC 3478 Section 2), so the
+            value advertised before any restart is implementation-specific.
+            0 means the forwarding state was not preserved, and the peer
+            deletes the labels it kept for this router as soon as the session
+            is back (RFC 3478 Section 3.3).
           type: integer
           format: uint32
           maximum: 3600

@@ -11581,6 +11581,7 @@ message FlowHeader {
       cfm = 25;
       igmpv2 = 26;
       igmpv3 = 27;
+      pim2 = 28;
     }
   }
   // The available types of flow headers. If one is not provided the
@@ -11668,6 +11669,9 @@ message FlowHeader {
 
   // Description missing in models
   FlowIgmpv3 igmpv3 = 28;
+
+  // Description missing in models
+  FlowPim2 pim2 = 29;
 }
 
 // Custom packet header
@@ -15336,6 +15340,229 @@ message FlowIgmpv3Source {
 
   // Description missing in models
   PatternFlowIgmpv3SourceAddress address = 1;
+}
+
+// Packet Header for PIM version 2 over IPv4 (RFC 7761 Section 4.9), carried directly
+// in IPv4 with protocol number 103, which the IPv4 protocol sets when it is auto. The
+// choice selects the Hello or the Join/Prune message. A conforming message is sent
+// to the ALL-PIM-ROUTERS group 224.0.0.13 with TTL one (RFC 7761 Section 4.9). The
+// model does not enforce these requirements, so any value of the fields below may be
+// configured for negative testing.
+// The IPv4 and Ethernet destinations are set in their own headers. Use these values
+// (RFC 7761 Sections 4.9 and 4.3.1):
+// 
+// Hello and Join/Prune: IPv4 dst 224.0.0.13, TTL 1,
+// Ethernet dst 01:00:5e:00:00:0d
+// 
+// In scope: the Hello message with its options (Hold Time, DR Priority, Generation
+// ID, and any other option as a custom one) and the Join/Prune message with IPv4 addresses.
+// Out of scope: PIM over IPv6, so use this header after an IPv4 header only; the Register,
+// Register-Stop, Bootstrap, Assert, Graft, Graft-Ack and Candidate-RP-Advertisement
+// messages; the Addr Family and Encoding Type fields of the encoded addresses (RFC
+// 7761 Section 4.9.1), which are always the IPv4 native encoding.
+// The flow size overrides the packet length, so set it large enough for the whole message.
+// A Hello is 4 octets plus, for each option, 4 octets plus the option length (6 octets
+// for Hold Time, 8 for DR Priority and 8 for Generation ID). A Join/Prune is 14 octets
+// plus 12 per group plus 8 per source.
+message FlowPim2 {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      hello = 1;
+      join_prune = 2;
+    }
+  }
+  // Selects the PIM message, default is hello.
+  // default = Choice.Enum.hello
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  FlowPim2Hello hello = 2;
+
+  // Description missing in models
+  FlowPim2JoinPrune join_prune = 3;
+}
+
+// PIM Hello message (RFC 7761 Section 4.9.2) followed by a list of options. The list
+// is empty by default, so no option is sent unless one is added.
+message FlowPim2Hello {
+
+  // Description missing in models
+  PatternFlowPim2HelloVersion version = 1;
+
+  // Description missing in models
+  PatternFlowPim2HelloType type = 2;
+
+  // Description missing in models
+  PatternFlowPim2HelloReserved reserved = 3;
+
+  // Description missing in models
+  PatternFlowPim2HelloChecksum checksum = 4;
+
+  // List of Hello options (RFC 7761 Section 4.9.2), sent in the order of the list. Only
+  // the Hold Time option must be implemented by a receiver, DR Priority and Generation
+  // ID should be sent, and the LAN Prune Delay option (type 2) should be in every Hello
+  // on a LAN (RFC 7761 Section 4.3.1). A receiver must ignore an option it does not know,
+  // which can be tested with a custom option.
+  repeated FlowPim2HelloOption options = 5;
+}
+
+// One Hello option (RFC 7761 Section 4.9.2), a type, a length and a value.
+message FlowPim2HelloOption {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      hold_time = 1;
+      dr_priority = 2;
+      generation_id = 3;
+      custom = 4;
+    }
+  }
+  // Selects the option, default is hold_time.
+  // default = Choice.Enum.hold_time
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  FlowPim2HelloOptionHoldTime hold_time = 2;
+
+  // Description missing in models
+  FlowPim2HelloOptionDrPriority dr_priority = 3;
+
+  // Description missing in models
+  FlowPim2HelloOptionGenerationId generation_id = 4;
+
+  // Description missing in models
+  FlowPim2HelloOptionCustom custom = 5;
+}
+
+// Hold Time option (RFC 7761 Section 4.9.2), the time in seconds that the receiver
+// keeps the sender as a neighbour.
+message FlowPim2HelloOptionHoldTime {
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionHoldTimeType type = 1;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionHoldTimeLength length = 2;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionHoldTimeValue value = 3;
+}
+
+// DR Priority option (RFC 7761 Section 4.9.2), used in the election of the Designated
+// Router.
+message FlowPim2HelloOptionDrPriority {
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionDrPriorityType type = 1;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionDrPriorityLength length = 2;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionDrPriorityValue value = 3;
+}
+
+// Generation ID option (RFC 7761 Section 4.9.2).
+message FlowPim2HelloOptionGenerationId {
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionGenerationIdType type = 1;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionGenerationIdLength length = 2;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionGenerationIdValue value = 3;
+}
+
+// An option with any type and value, for the options that are not modelled above, for
+// example LAN Prune Delay (type 2, 4 octets) or an unknown type that a receiver must
+// ignore.
+message FlowPim2HelloOptionCustom {
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionCustomType type = 1;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionCustomLength length = 2;
+
+  // Option value as a hex string of whole octets, so an even number of hex characters,
+  // up to 255 octets.
+  optional string value = 3;
+}
+
+// PIM Join/Prune message (RFC 7761 Section 4.9.5) with IPv4 encoded addresses (RFC
+// 7761 Section 4.9.1).
+message FlowPim2JoinPrune {
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneVersion version = 1;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneType type = 2;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneReserved reserved = 3;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneChecksum checksum = 4;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneUpstreamNeighbor upstream_neighbor = 5;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneNumberOfGroups number_of_groups = 6;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneHoldTime hold_time = 7;
+
+  // List of multicast groups, each one with its joined and pruned sources.
+  repeated FlowPim2JoinPruneGroup groups = 8;
+}
+
+// One multicast group of a Join/Prune message (RFC 7761 Section 4.9.5).
+message FlowPim2JoinPruneGroup {
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneGroupMulticastAddress multicast_address = 1;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneGroupMaskLength mask_length = 2;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneGroupNumberOfJoinedSources number_of_joined_sources = 3;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneGroupNumberOfPrunedSources number_of_pruned_sources = 4;
+
+  // Sources the sender joins. An (S,G) join carries the source with the S bit, a (*,G)
+  // join carries the RP with the S, W and R bits.
+  repeated FlowPim2JoinPruneSource joined_sources = 5;
+
+  // Sources the sender prunes.
+  repeated FlowPim2JoinPruneSource pruned_sources = 6;
+}
+
+// One source entry of a Join/Prune group (RFC 7761 Section 4.9.5).
+message FlowPim2JoinPruneSource {
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneSourceAddress address = 1;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneSourceSBit s_bit = 2;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneSourceWBit w_bit = 3;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneSourceRBit r_bit = 4;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneSourceMaskLength mask_length = 5;
 }
 
 // The frame size which overrides the total length of the packet
@@ -29688,9 +29915,9 @@ message PatternFlowIpv4ProtocolMetricTag {
 
 // Protocol number of the payload (IANA Assigned Internet Protocol Numbers). When auto,
 // the implementation should set it from the next header in the packet (for example
-// igmp 2, tcp 6, udp 17). If it cannot be derived, for example the next header is custom
-// or there is none, the value 61 (any host internal protocol) is used. Choose value
-// to override auto.
+// igmp 2, tcp 6, udp 17, pim 103). If it cannot be derived, for example the next header
+// is custom or there is none, the value 61 (any host internal protocol) is used. Choose
+// value to override auto.
 message PatternFlowIpv4Protocol {
 
   message Choice {
@@ -47389,6 +47616,1495 @@ message PatternFlowIgmpv3SourceAddress {
 
   // Description missing in models
   PatternFlowIgmpv3SourceAddressCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowPim2HelloVersionCounter {
+
+  // Description missing in models
+  // default = 2
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// PIM version (RFC 7761 Section 4.9). Default 2. Another value sends the message with
+// that version for negative testing, receivers silently drop it.
+message PatternFlowPim2HelloVersion {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 2
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [2]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowPim2HelloVersionCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowPim2HelloVersionCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowPim2HelloTypeCounter {
+
+  // Description missing in models
+  // default = 0
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// PIM message type (RFC 7761 Section 4.9). Default 0, Hello. Another value sends the
+// message with that type for negative testing.
+message PatternFlowPim2HelloType {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 0
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [0]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowPim2HelloTypeCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowPim2HelloTypeCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowPim2HelloReservedCounter {
+
+  // Description missing in models
+  // default = 0
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Reserved field, set to zero by the sender and ignored by the receiver.
+message PatternFlowPim2HelloReserved {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 0
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [0]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowPim2HelloReservedCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowPim2HelloReservedCounter decrement = 6;
+}
+
+// Checksum (RFC 7761 Section 4.9), the 16-bit one's complement of the one's complement
+// sum of the whole PIM message. The IPv4 pseudo-header is not included for IPv4 (RFC
+// 7761 Section 4.9).
+message PatternFlowPim2HelloChecksum {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      generated = 1;
+      custom = 2;
+    }
+  }
+  // The type of checksum
+  // default = Choice.Enum.generated
+  optional Choice.Enum choice = 1;
+
+  message Generated {
+    enum Enum {
+      unspecified = 0;
+      good = 1;
+      bad = 2;
+    }
+  }
+  // A system generated checksum value
+  // default = Generated.Enum.good
+  optional Generated.Enum generated = 2;
+
+  // A custom checksum value
+  optional uint32 custom = 3;
+}
+
+// integer counter pattern
+message PatternFlowPim2HelloOptionHoldTimeTypeCounter {
+
+  // Description missing in models
+  // default = 1
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Option type, 1 for Hold Time.
+message PatternFlowPim2HelloOptionHoldTimeType {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [1]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionHoldTimeTypeCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionHoldTimeTypeCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowPim2HelloOptionHoldTimeLengthCounter {
+
+  // Description missing in models
+  // default = 2
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Option length in octets of the value. When auto, it is 2.
+message PatternFlowPim2HelloOptionHoldTimeLength {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      auto = 1;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.auto
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 2
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [2]
+  repeated uint32 values = 3;
+
+  // The OTG implementation can provide a system generated
+  // value for this property. If the OTG is unable to generate a value
+  // the default value must be used.
+  // default = 2
+  optional uint32 auto = 4;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionHoldTimeLengthCounter increment = 6;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionHoldTimeLengthCounter decrement = 7;
+}
+
+// integer counter pattern
+message PatternFlowPim2HelloOptionHoldTimeValueCounter {
+
+  // Description missing in models
+  // default = 105
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Hold Time in seconds. Default 105 is 3.5 times the 30 second Hello period. Zero tells
+// the receiver to remove the neighbour at once, 65535 means never.
+message PatternFlowPim2HelloOptionHoldTimeValue {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 105
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [105]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionHoldTimeValueCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionHoldTimeValueCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowPim2HelloOptionDrPriorityTypeCounter {
+
+  // Description missing in models
+  // default = 19
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Option type, 19 for DR Priority.
+message PatternFlowPim2HelloOptionDrPriorityType {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 19
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [19]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionDrPriorityTypeCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionDrPriorityTypeCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowPim2HelloOptionDrPriorityLengthCounter {
+
+  // Description missing in models
+  // default = 4
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Option length in octets of the value. When auto, it is 4.
+message PatternFlowPim2HelloOptionDrPriorityLength {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      auto = 1;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.auto
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 4
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [4]
+  repeated uint32 values = 3;
+
+  // The OTG implementation can provide a system generated
+  // value for this property. If the OTG is unable to generate a value
+  // the default value must be used.
+  // default = 4
+  optional uint32 auto = 4;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionDrPriorityLengthCounter increment = 6;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionDrPriorityLengthCounter decrement = 7;
+}
+
+// integer counter pattern
+message PatternFlowPim2HelloOptionDrPriorityValueCounter {
+
+  // Description missing in models
+  // default = 1
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// DR Priority, the router with the higher value wins the Designated Router election.
+// Default 1.
+message PatternFlowPim2HelloOptionDrPriorityValue {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [1]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionDrPriorityValueCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionDrPriorityValueCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowPim2HelloOptionGenerationIdTypeCounter {
+
+  // Description missing in models
+  // default = 20
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Option type, 20 for Generation ID.
+message PatternFlowPim2HelloOptionGenerationIdType {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 20
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [20]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionGenerationIdTypeCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionGenerationIdTypeCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowPim2HelloOptionGenerationIdLengthCounter {
+
+  // Description missing in models
+  // default = 4
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Option length in octets of the value. When auto, it is 4.
+message PatternFlowPim2HelloOptionGenerationIdLength {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      auto = 1;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.auto
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 4
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [4]
+  repeated uint32 values = 3;
+
+  // The OTG implementation can provide a system generated
+  // value for this property. If the OTG is unable to generate a value
+  // the default value must be used.
+  // default = 4
+  optional uint32 auto = 4;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionGenerationIdLengthCounter increment = 6;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionGenerationIdLengthCounter decrement = 7;
+}
+
+// integer counter pattern
+message PatternFlowPim2HelloOptionGenerationIdValueCounter {
+
+  // Description missing in models
+  // default = 0
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Generation ID, any 32-bit value. A router sends a random value that it changes whenever
+// PIM forwarding is started or restarted on the interface (RFC 7761 Section 4.9.2).
+// Default 0.
+message PatternFlowPim2HelloOptionGenerationIdValue {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 0
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [0]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionGenerationIdValueCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionGenerationIdValueCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowPim2HelloOptionCustomTypeCounter {
+
+  // Description missing in models
+  // default = 0
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Option type.
+message PatternFlowPim2HelloOptionCustomType {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 0
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [0]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionCustomTypeCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionCustomTypeCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowPim2HelloOptionCustomLengthCounter {
+
+  // Description missing in models
+  // default = 0
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Option length in octets of the value. When auto, it is the number of octets in value.
+message PatternFlowPim2HelloOptionCustomLength {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      auto = 1;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.auto
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 0
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [0]
+  repeated uint32 values = 3;
+
+  // The OTG implementation can provide a system generated
+  // value for this property. If the OTG is unable to generate a value
+  // the default value must be used.
+  // default = 0
+  optional uint32 auto = 4;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionCustomLengthCounter increment = 6;
+
+  // Description missing in models
+  PatternFlowPim2HelloOptionCustomLengthCounter decrement = 7;
+}
+
+// integer counter pattern
+message PatternFlowPim2JoinPruneVersionCounter {
+
+  // Description missing in models
+  // default = 2
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// PIM version (RFC 7761 Section 4.9). Default 2. Another value sends the message with
+// that version for negative testing, receivers silently drop it.
+message PatternFlowPim2JoinPruneVersion {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 2
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [2]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneVersionCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneVersionCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowPim2JoinPruneTypeCounter {
+
+  // Description missing in models
+  // default = 3
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// PIM message type (RFC 7761 Section 4.9). Default 3, Join/Prune. Another value sends
+// the message with that type for negative testing.
+message PatternFlowPim2JoinPruneType {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 3
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [3]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneTypeCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneTypeCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowPim2JoinPruneReservedCounter {
+
+  // Description missing in models
+  // default = 0
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Reserved field, set to zero by the sender and ignored by the receiver.
+message PatternFlowPim2JoinPruneReserved {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 0
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [0]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneReservedCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneReservedCounter decrement = 6;
+}
+
+// Checksum (RFC 7761 Section 4.9), the 16-bit one's complement of the one's complement
+// sum of the whole PIM message.
+message PatternFlowPim2JoinPruneChecksum {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      generated = 1;
+      custom = 2;
+    }
+  }
+  // The type of checksum
+  // default = Choice.Enum.generated
+  optional Choice.Enum choice = 1;
+
+  message Generated {
+    enum Enum {
+      unspecified = 0;
+      good = 1;
+      bad = 2;
+    }
+  }
+  // A system generated checksum value
+  // default = Generated.Enum.good
+  optional Generated.Enum generated = 2;
+
+  // A custom checksum value
+  optional uint32 custom = 3;
+}
+
+// ipv4 counter pattern
+message PatternFlowPim2JoinPruneUpstreamNeighborCounter {
+
+  // Description missing in models
+  // default = 0.0.0.0
+  optional string start = 1;
+
+  // Description missing in models
+  // default = 0.0.0.1
+  optional string step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Upstream Neighbor Address (RFC 7761 Section 4.9.5), the unicast address of the router
+// that must act on this message. Other routers on the link ignore it.
+message PatternFlowPim2JoinPruneUpstreamNeighbor {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 0.0.0.0
+  optional string value = 2;
+
+  // Description missing in models
+  // default = ['0.0.0.0']
+  repeated string values = 3;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneUpstreamNeighborCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneUpstreamNeighborCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowPim2JoinPruneNumberOfGroupsCounter {
+
+  // Description missing in models
+  // default = 0
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Number of multicast groups in the message. When auto, it is set to the number of
+// entries in groups. A value that differs from the number of entries builds a malformed
+// message for negative testing.
+message PatternFlowPim2JoinPruneNumberOfGroups {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      auto = 1;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.auto
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 0
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [0]
+  repeated uint32 values = 3;
+
+  // The OTG implementation can provide a system generated
+  // value for this property. If the OTG is unable to generate a value
+  // the default value must be used.
+  // default = 0
+  optional uint32 auto = 4;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneNumberOfGroupsCounter increment = 6;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneNumberOfGroupsCounter decrement = 7;
+}
+
+// integer counter pattern
+message PatternFlowPim2JoinPruneHoldTimeCounter {
+
+  // Description missing in models
+  // default = 210
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Hold Time (RFC 7761 Section 4.9.5), in seconds, how long the receiver keeps the joined
+// state without a refresh. Default 210 is 3.5 times the 60 second Join/Prune period.
+message PatternFlowPim2JoinPruneHoldTime {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 210
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [210]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneHoldTimeCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneHoldTimeCounter decrement = 6;
+}
+
+// ipv4 counter pattern
+message PatternFlowPim2JoinPruneGroupMulticastAddressCounter {
+
+  // Description missing in models
+  // default = 0.0.0.0
+  optional string start = 1;
+
+  // Description missing in models
+  // default = 0.0.0.1
+  optional string step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Multicast Group Address (RFC 7761 Section 4.9.1).
+message PatternFlowPim2JoinPruneGroupMulticastAddress {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 0.0.0.0
+  optional string value = 2;
+
+  // Description missing in models
+  // default = ['0.0.0.0']
+  repeated string values = 3;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneGroupMulticastAddressCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneGroupMulticastAddressCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowPim2JoinPruneGroupMaskLengthCounter {
+
+  // Description missing in models
+  // default = 32
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Mask length of the group address, 32 for a single IPv4 group.
+message PatternFlowPim2JoinPruneGroupMaskLength {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 32
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [32]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneGroupMaskLengthCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneGroupMaskLengthCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowPim2JoinPruneGroupNumberOfJoinedSourcesCounter {
+
+  // Description missing in models
+  // default = 0
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Number of joined sources of this group. When auto, it is set to the number of entries
+// in joined_sources.
+message PatternFlowPim2JoinPruneGroupNumberOfJoinedSources {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      auto = 1;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.auto
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 0
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [0]
+  repeated uint32 values = 3;
+
+  // The OTG implementation can provide a system generated
+  // value for this property. If the OTG is unable to generate a value
+  // the default value must be used.
+  // default = 0
+  optional uint32 auto = 4;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneGroupNumberOfJoinedSourcesCounter increment = 6;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneGroupNumberOfJoinedSourcesCounter decrement = 7;
+}
+
+// integer counter pattern
+message PatternFlowPim2JoinPruneGroupNumberOfPrunedSourcesCounter {
+
+  // Description missing in models
+  // default = 0
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Number of pruned sources of this group. When auto, it is set to the number of entries
+// in pruned_sources.
+message PatternFlowPim2JoinPruneGroupNumberOfPrunedSources {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      auto = 1;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.auto
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 0
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [0]
+  repeated uint32 values = 3;
+
+  // The OTG implementation can provide a system generated
+  // value for this property. If the OTG is unable to generate a value
+  // the default value must be used.
+  // default = 0
+  optional uint32 auto = 4;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneGroupNumberOfPrunedSourcesCounter increment = 6;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneGroupNumberOfPrunedSourcesCounter decrement = 7;
+}
+
+// ipv4 counter pattern
+message PatternFlowPim2JoinPruneSourceAddressCounter {
+
+  // Description missing in models
+  // default = 0.0.0.0
+  optional string start = 1;
+
+  // Description missing in models
+  // default = 0.0.0.1
+  optional string step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Source (or RP) IPv4 address. A counter or a values list changes the address from
+// packet to packet across the flow, it does not add sources to the message.
+message PatternFlowPim2JoinPruneSourceAddress {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 0.0.0.0
+  optional string value = 2;
+
+  // Description missing in models
+  // default = ['0.0.0.0']
+  repeated string values = 3;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneSourceAddressCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneSourceAddressCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowPim2JoinPruneSourceSBitCounter {
+
+  // Description missing in models
+  // default = 1
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Sparse bit, must be one in PIM-SM (RFC 7761 Section 4.9.1).
+message PatternFlowPim2JoinPruneSourceSBit {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [1]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneSourceSBitCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneSourceSBitCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowPim2JoinPruneSourceWBitCounter {
+
+  // Description missing in models
+  // default = 0
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Wildcard bit, one for a (*,G) entry where the address is the RP (RFC 7761 Section
+// 4.9.1).
+message PatternFlowPim2JoinPruneSourceWBit {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 0
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [0]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneSourceWBitCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneSourceWBitCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowPim2JoinPruneSourceRBitCounter {
+
+  // Description missing in models
+  // default = 0
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// RP tree bit, one for an (S,G,rpt) entry and for a (*,G) entry (RFC 7761 Section 4.9.1).
+message PatternFlowPim2JoinPruneSourceRBit {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 0
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [0]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneSourceRBitCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneSourceRBitCounter decrement = 6;
+}
+
+// integer counter pattern
+message PatternFlowPim2JoinPruneSourceMaskLengthCounter {
+
+  // Description missing in models
+  // default = 32
+  optional uint32 start = 1;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 step = 2;
+
+  // Description missing in models
+  // default = 1
+  optional uint32 count = 3;
+}
+
+// Mask length of the address, 32 for a single IPv4 address.
+message PatternFlowPim2JoinPruneSourceMaskLength {
+
+  message Choice {
+    enum Enum {
+      unspecified = 0;
+      value = 2;
+      values = 3;
+      increment = 4;
+      decrement = 5;
+    }
+  }
+  // Description missing in models
+  // default = Choice.Enum.value
+  optional Choice.Enum choice = 1;
+
+  // Description missing in models
+  // default = 32
+  optional uint32 value = 2;
+
+  // Description missing in models
+  // default = [32]
+  repeated uint32 values = 3;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneSourceMaskLengthCounter increment = 5;
+
+  // Description missing in models
+  PatternFlowPim2JoinPruneSourceMaskLengthCounter decrement = 6;
 }
 
 // Version details

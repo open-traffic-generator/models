@@ -1,0 +1,487 @@
+components:
+  schemas:
+    Flow.Pim2:
+      description: >-
+        Packet Header for PIM version 2 over IPv4 (RFC 7761 Section 4.9), carried
+        directly in IPv4 with protocol number 103, which the IPv4 protocol sets
+        when it is auto. The choice selects the Hello or the Join/Prune message.
+        A conforming message is sent to the ALL-PIM-ROUTERS group 224.0.0.13 with
+        TTL one (RFC 7761 Section 4.9). The model does not enforce these
+        requirements, so any value of the fields below may be configured for
+        negative testing.
+
+        The IPv4 and Ethernet destinations are set in their own headers. Use
+        these values (RFC 7761 Sections 4.9 and 4.3.1):
+
+          Hello and Join/Prune: IPv4 dst 224.0.0.13, TTL 1,
+          Ethernet dst 01:00:5e:00:00:0d
+
+        In scope: the Hello message with its options (Hold Time, DR Priority,
+        Generation ID, and any other option as a custom one) and the Join/Prune
+        message with IPv4 addresses.
+
+        Out of scope: PIM over IPv6, so use this header after an IPv4 header
+        only; the Register, Register-Stop, Bootstrap, Assert, Graft, Graft-Ack
+        and Candidate-RP-Advertisement messages; the Addr Family and Encoding
+        Type fields of the encoded addresses (RFC 7761 Section 4.9.1), which are
+        always the IPv4 native encoding.
+
+        The flow size overrides the packet length, so set it large enough for
+        the whole message. A Hello is 4 octets plus, for each option, 4 octets
+        plus the option length (6 octets for Hold Time, 8 for DR Priority and
+        8 for Generation ID). A Join/Prune is 14 octets plus 12 per group plus
+        8 per source.
+      type: object
+      properties:
+        choice:
+          description: >-
+            Selects the PIM message, default is hello.
+          type: string
+          default: hello
+          x-field-uid: 1
+          x-enum:
+            hello:
+              x-field-uid: 1
+            join_prune:
+              x-field-uid: 2
+        hello:
+          $ref: '#/components/schemas/Flow.Pim2.Hello'
+          x-field-uid: 2
+        join_prune:
+          $ref: '#/components/schemas/Flow.Pim2.JoinPrune'
+          x-field-uid: 3
+    Flow.Pim2.Hello:
+      description: >-
+        PIM Hello message (RFC 7761 Section 4.9.2) followed by a list of
+        options. The list is empty by default, so no option is sent unless one
+        is added.
+      type: object
+      properties:
+        version:
+          x-field-pattern:
+            description: >-
+              PIM version (RFC 7761 Section 4.9). Default 2. Another value sends
+              the message with that version for negative testing, receivers
+              silently drop it.
+            format: integer
+            length: 4
+            default: 2
+            features: [count]
+          x-field-uid: 1
+        type:
+          x-field-pattern:
+            x-constants:
+              hello: 0
+              register: 1
+              register_stop: 2
+              join_prune: 3
+              bootstrap: 4
+              assert: 5
+              graft: 6
+              graft_ack: 7
+              candidate_rp_advertisement: 8
+            description: >-
+              PIM message type (RFC 7761 Section 4.9). Default 0, Hello. Another
+              value sends the message with that type for negative testing.
+            format: integer
+            length: 4
+            default: 0
+            features: [count]
+          x-field-uid: 2
+        reserved:
+          x-field-pattern:
+            description: >-
+              Reserved field, set to zero by the sender and ignored by the
+              receiver.
+            format: integer
+            length: 8
+            default: 0
+            features: [count]
+          x-field-uid: 3
+        checksum:
+          x-field-pattern:
+            description: >-
+              Checksum (RFC 7761 Section 4.9), the 16-bit one's complement of
+              the one's complement sum of the whole PIM message. The IPv4
+              pseudo-header is not included for IPv4 (RFC 7761 Section 4.9).
+            format: checksum
+            length: 16
+          x-field-uid: 4
+        options:
+          description: >-
+            List of Hello options (RFC 7761 Section 4.9.2), sent in the order of
+            the list. Only the Hold Time option must be implemented by a
+            receiver, DR Priority and Generation ID should be sent, and the LAN
+            Prune Delay option (type 2) should be in every Hello on a LAN
+            (RFC 7761 Section 4.3.1). A receiver must ignore an option it does
+            not know, which can be tested with a custom option.
+          type: array
+          items:
+            $ref: '#/components/schemas/Flow.Pim2.Hello.Option'
+          x-field-uid: 5
+    Flow.Pim2.Hello.Option:
+      description: >-
+        One Hello option (RFC 7761 Section 4.9.2), a type, a length and a value.
+      type: object
+      properties:
+        choice:
+          description: >-
+            Selects the option, default is hold_time.
+          type: string
+          default: hold_time
+          x-field-uid: 1
+          x-enum:
+            hold_time:
+              x-field-uid: 1
+            dr_priority:
+              x-field-uid: 2
+            generation_id:
+              x-field-uid: 3
+            custom:
+              x-field-uid: 4
+        hold_time:
+          $ref: '#/components/schemas/Flow.Pim2.Hello.Option.HoldTime'
+          x-field-uid: 2
+        dr_priority:
+          $ref: '#/components/schemas/Flow.Pim2.Hello.Option.DrPriority'
+          x-field-uid: 3
+        generation_id:
+          $ref: '#/components/schemas/Flow.Pim2.Hello.Option.GenerationId'
+          x-field-uid: 4
+        custom:
+          $ref: '#/components/schemas/Flow.Pim2.Hello.Option.Custom'
+          x-field-uid: 5
+    Flow.Pim2.Hello.Option.HoldTime:
+      description: >-
+        Hold Time option (RFC 7761 Section 4.9.2), the time in seconds that the
+        receiver keeps the sender as a neighbour.
+      type: object
+      properties:
+        type:
+          x-field-pattern:
+            description: >-
+              Option type, 1 for Hold Time.
+            format: integer
+            length: 16
+            default: 1
+            features: [count]
+          x-field-uid: 1
+        length:
+          x-field-pattern:
+            description: >-
+              Option length in octets of the value. When auto, it is 2.
+            format: integer
+            length: 16
+            default: 2
+            features: [auto, count]
+          x-field-uid: 2
+        value:
+          x-field-pattern:
+            description: >-
+              Hold Time in seconds. Default 105 is 3.5 times the 30 second Hello
+              period. Zero tells the receiver to remove the neighbour at once,
+              65535 means never.
+            format: integer
+            length: 16
+            default: 105
+            features: [count]
+          x-field-uid: 3
+    Flow.Pim2.Hello.Option.DrPriority:
+      description: >-
+        DR Priority option (RFC 7761 Section 4.9.2), used in the election of the
+        Designated Router.
+      type: object
+      properties:
+        type:
+          x-field-pattern:
+            description: >-
+              Option type, 19 for DR Priority.
+            format: integer
+            length: 16
+            default: 19
+            features: [count]
+          x-field-uid: 1
+        length:
+          x-field-pattern:
+            description: >-
+              Option length in octets of the value. When auto, it is 4.
+            format: integer
+            length: 16
+            default: 4
+            features: [auto, count]
+          x-field-uid: 2
+        value:
+          x-field-pattern:
+            description: >-
+              DR Priority, the router with the higher value wins the Designated
+              Router election. Default 1.
+            format: integer
+            length: 32
+            default: 1
+            features: [count]
+          x-field-uid: 3
+    Flow.Pim2.Hello.Option.GenerationId:
+      description: >-
+        Generation ID option (RFC 7761 Section 4.9.2).
+      type: object
+      properties:
+        type:
+          x-field-pattern:
+            description: >-
+              Option type, 20 for Generation ID.
+            format: integer
+            length: 16
+            default: 20
+            features: [count]
+          x-field-uid: 1
+        length:
+          x-field-pattern:
+            description: >-
+              Option length in octets of the value. When auto, it is 4.
+            format: integer
+            length: 16
+            default: 4
+            features: [auto, count]
+          x-field-uid: 2
+        value:
+          x-field-pattern:
+            description: >-
+              Generation ID, any 32-bit value. A router sends a random value that
+              it changes whenever PIM forwarding is started or restarted on the
+              interface (RFC 7761 Section 4.9.2). Default 0.
+            format: integer
+            length: 32
+            default: 0
+            features: [count]
+          x-field-uid: 3
+    Flow.Pim2.Hello.Option.Custom:
+      description: >-
+        An option with any type and value, for the options that are not modelled
+        above, for example LAN Prune Delay (type 2, 4 octets) or an unknown type
+        that a receiver must ignore.
+      type: object
+      properties:
+        type:
+          x-field-pattern:
+            description: >-
+              Option type.
+            format: integer
+            length: 16
+            default: 0
+            features: [count]
+          x-field-uid: 1
+        length:
+          x-field-pattern:
+            description: >-
+              Option length in octets of the value. When auto, it is the number
+              of octets in value.
+            format: integer
+            length: 16
+            default: 0
+            features: [auto, count]
+          x-field-uid: 2
+        value:
+          description: >-
+            Option value as a hex string of whole octets, so an even number of
+            hex characters, up to 255 octets.
+          type: string
+          format: hex
+          maxLength: 510
+          x-field-uid: 3
+    Flow.Pim2.JoinPrune:
+      description: >-
+        PIM Join/Prune message (RFC 7761 Section 4.9.5) with IPv4 encoded
+        addresses (RFC 7761 Section 4.9.1).
+      type: object
+      properties:
+        version:
+          x-field-pattern:
+            description: >-
+              PIM version (RFC 7761 Section 4.9). Default 2. Another value sends
+              the message with that version for negative testing, receivers
+              silently drop it.
+            format: integer
+            length: 4
+            default: 2
+            features: [count]
+          x-field-uid: 1
+        type:
+          x-field-pattern:
+            description: >-
+              PIM message type (RFC 7761 Section 4.9). Default 3, Join/Prune.
+              Another value sends the message with that type for negative
+              testing.
+            format: integer
+            length: 4
+            default: 3
+            features: [count]
+          x-field-uid: 2
+        reserved:
+          x-field-pattern:
+            description: >-
+              Reserved field, set to zero by the sender and ignored by the
+              receiver.
+            format: integer
+            length: 8
+            default: 0
+            features: [count]
+          x-field-uid: 3
+        checksum:
+          x-field-pattern:
+            description: >-
+              Checksum (RFC 7761 Section 4.9), the 16-bit one's complement of
+              the one's complement sum of the whole PIM message.
+            format: checksum
+            length: 16
+          x-field-uid: 4
+        upstream_neighbor:
+          x-field-pattern:
+            description: >-
+              Upstream Neighbor Address (RFC 7761 Section 4.9.5), the unicast
+              address of the router that must act on this message. Other
+              routers on the link ignore it.
+            format: ipv4
+            default: 0.0.0.0
+            features: [count]
+          x-field-uid: 5
+        number_of_groups:
+          x-field-pattern:
+            description: >-
+              Number of multicast groups in the message. When auto, it is set
+              to the number of entries in groups. A value that differs from the
+              number of entries builds a malformed message for negative
+              testing.
+            format: integer
+            length: 8
+            default: 0
+            features: [auto, count]
+          x-field-uid: 6
+        hold_time:
+          x-field-pattern:
+            description: >-
+              Hold Time (RFC 7761 Section 4.9.5), in seconds, how long the
+              receiver keeps the joined state without a refresh. Default 210 is
+              3.5 times the 60 second Join/Prune period.
+            format: integer
+            length: 16
+            default: 210
+            features: [count]
+          x-field-uid: 7
+        groups:
+          description: >-
+            List of multicast groups, each one with its joined and pruned
+            sources.
+          type: array
+          items:
+            $ref: '#/components/schemas/Flow.Pim2.JoinPrune.Group'
+          x-field-uid: 8
+    Flow.Pim2.JoinPrune.Group:
+      description: >-
+        One multicast group of a Join/Prune message (RFC 7761 Section 4.9.5).
+      type: object
+      properties:
+        multicast_address:
+          x-field-pattern:
+            description: >-
+              Multicast Group Address (RFC 7761 Section 4.9.1).
+            format: ipv4
+            default: 0.0.0.0
+            features: [count]
+          x-field-uid: 1
+        mask_length:
+          x-field-pattern:
+            description: >-
+              Mask length of the group address, 32 for a single IPv4 group.
+            format: integer
+            length: 8
+            default: 32
+            features: [count]
+          x-field-uid: 2
+        number_of_joined_sources:
+          x-field-pattern:
+            description: >-
+              Number of joined sources of this group. When auto, it is set to
+              the number of entries in joined_sources.
+            format: integer
+            length: 16
+            default: 0
+            features: [auto, count]
+          x-field-uid: 3
+        number_of_pruned_sources:
+          x-field-pattern:
+            description: >-
+              Number of pruned sources of this group. When auto, it is set to
+              the number of entries in pruned_sources.
+            format: integer
+            length: 16
+            default: 0
+            features: [auto, count]
+          x-field-uid: 4
+        joined_sources:
+          description: >-
+            Sources the sender joins. An (S,G) join carries the source with
+            the S bit, a (*,G) join carries the RP with the S, W and R bits.
+          type: array
+          items:
+            $ref: '#/components/schemas/Flow.Pim2.JoinPrune.Source'
+          x-field-uid: 5
+        pruned_sources:
+          description: >-
+            Sources the sender prunes.
+          type: array
+          items:
+            $ref: '#/components/schemas/Flow.Pim2.JoinPrune.Source'
+          x-field-uid: 6
+    Flow.Pim2.JoinPrune.Source:
+      description: >-
+        One source entry of a Join/Prune group (RFC 7761 Section 4.9.5).
+      type: object
+      properties:
+        address:
+          x-field-pattern:
+            description: >-
+              Source (or RP) IPv4 address. A counter or a values list changes
+              the address from packet to packet across the flow, it does not
+              add sources to the message.
+            format: ipv4
+            default: 0.0.0.0
+            features: [count]
+          x-field-uid: 1
+        s_bit:
+          x-field-pattern:
+            description: >-
+              Sparse bit, must be one in PIM-SM (RFC 7761 Section 4.9.1).
+            format: integer
+            length: 1
+            default: 1
+            features: [count]
+          x-field-uid: 2
+        w_bit:
+          x-field-pattern:
+            description: >-
+              Wildcard bit, one for a (*,G) entry where the address is the RP
+              (RFC 7761 Section 4.9.1).
+            format: integer
+            length: 1
+            default: 0
+            features: [count]
+          x-field-uid: 3
+        r_bit:
+          x-field-pattern:
+            description: >-
+              RP tree bit, one for an (S,G,rpt) entry and for a (*,G) entry
+              (RFC 7761 Section 4.9.1).
+            format: integer
+            length: 1
+            default: 0
+            features: [count]
+          x-field-uid: 4
+        mask_length:
+          x-field-pattern:
+            description: >-
+              Mask length of the address, 32 for a single IPv4 address.
+            format: integer
+            length: 8
+            default: 32
+            features: [count]
+          x-field-uid: 5

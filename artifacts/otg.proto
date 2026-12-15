@@ -11625,34 +11625,12 @@ message DevicePimRouter {
   // required = true
   optional string name = 1;
 
-  // The DR Priority advertised in the DR Priority Hello option (option type 19, RFC 7761
-  // Section 4.9.2). A larger value wins the Designated Router election on a link (RFC
-  // 7761 Section 4.3.2). RFC 7761 Section 4.3.1 defines the default as 1. It applies
-  // to every interface of this router, because the underlying implementation holds one
-  // value per router. Session impact: implementation-specific.
-  // default = 1
-  optional uint32 dr_priority = 2;
-
-  // The interval in seconds between periodic Join/Prune messages, t_periodic (RFC 7761
-  // Section 4.11), 60 seconds by default. Session impact: OTF.
-  // default = 60
-  optional uint32 join_prune_interval = 3;
-
-  // The Holdtime in seconds sent in Join/Prune messages (RFC 7761 Section 4.9.5), that
-  // is how long the receiver keeps the Join state. The RFC value is 3.5 times join_prune_interval,
-  // 210 seconds by default. With 65535 (0xffff) the receiver should hold the state until
-  // a canceling Join/Prune arrives or local policy times it out. RFC 7761 Section 4.9.5
-  // requires the Holdtime to be larger than the J/P_Override_Interval of the receiving
-  // interface. Session impact: OTF.
-  // default = 210
-  optional uint32 join_prune_hold_time = 4;
-
   // IPv4 interfaces on which PIM runs (PIM over IPv4).
-  repeated PimIpv4Interface ipv4_interfaces = 5;
+  repeated PimIpv4Interface ipv4_interfaces = 2;
 
   // IPv6 interfaces on which PIM runs (PIM over IPv6). PIM messages are sent from the
   // link-local address of the interface (RFC 7761 Section 4.3.1).
-  repeated PimIpv6Interface ipv6_interfaces = 6;
+  repeated PimIpv6Interface ipv6_interfaces = 3;
 }
 
 // PIM on one IPv4 interface. The router sends PIM Hello messages (IP protocol 103,
@@ -11702,6 +11680,31 @@ message PimIpv4Interface {
   // Groups for which this router advertises itself as a candidate RP to the elected BSR
   // in Candidate-RP-Advertisement messages (RFC 5059 Section 3.2).
   repeated PimIpv4CandidateRpRange candidate_rp_ranges = 9;
+
+  // The DR Priority advertised in the DR Priority Hello option (option type 19, RFC 7761
+  // Section 4.9.2) on this interface. A larger value wins the Designated Router election
+  // on the link (RFC 7761 Section 4.3.2). RFC 7761 Section 4.3.1 defines the default
+  // as 1. An implementation that holds one value per router may require all interfaces
+  // of a router to use the same value, as RFC 9128 Section 2.5 allows for IPv4 and IPv6.
+  // default = 1
+  optional uint32 dr_priority = 10;
+
+  // The interval in seconds between periodic Join/Prune messages sent on this interface,
+  // t_periodic (RFC 7761 Section 4.11), 60 seconds by default. RFC 7761 Section 4.11
+  // uses the timer value of the interface in context. An implementation that holds one
+  // value per router may require all interfaces of a router to use the same value.
+  // default = 60
+  optional uint32 join_prune_interval = 11;
+
+  // The Holdtime in seconds sent in Join/Prune messages on this interface (RFC 7761 Section
+  // 4.9.5), that is how long the receiver keeps the Join state. RFC 7761 Section 4.11
+  // sets it to 3.5 times join_prune_interval, 210 seconds by default. With 65535 (0xffff)
+  // the receiver should hold the state until a canceling Join/Prune arrives or local
+  // policy times it out. RFC 7761 Section 4.9.5 requires the Holdtime to be larger than
+  // the J/P_Override_Interval of the receiving interface. An implementation that holds
+  // one value per router may require all interfaces of a router to use the same value.
+  // default = 210
+  optional uint32 join_prune_hold_time = 12;
 }
 
 // PIM on one IPv6 interface. The router sends PIM Hello messages (IP protocol 103,
@@ -11751,6 +11754,31 @@ message PimIpv6Interface {
   // Groups for which this router advertises itself as a candidate RP to the elected BSR
   // in Candidate-RP-Advertisement messages (RFC 5059 Section 3.2).
   repeated PimIpv6CandidateRpRange candidate_rp_ranges = 9;
+
+  // The DR Priority advertised in the DR Priority Hello option (option type 19, RFC 7761
+  // Section 4.9.2) on this interface. A larger value wins the Designated Router election
+  // on the link (RFC 7761 Section 4.3.2). RFC 7761 Section 4.3.1 defines the default
+  // as 1. An implementation that holds one value per router may require all interfaces
+  // of a router to use the same value, as RFC 9128 Section 2.5 allows for IPv4 and IPv6.
+  // default = 1
+  optional uint32 dr_priority = 10;
+
+  // The interval in seconds between periodic Join/Prune messages sent on this interface,
+  // t_periodic (RFC 7761 Section 4.11), 60 seconds by default. RFC 7761 Section 4.11
+  // uses the timer value of the interface in context. An implementation that holds one
+  // value per router may require all interfaces of a router to use the same value.
+  // default = 60
+  optional uint32 join_prune_interval = 11;
+
+  // The Holdtime in seconds sent in Join/Prune messages on this interface (RFC 7761 Section
+  // 4.9.5), that is how long the receiver keeps the Join state. RFC 7761 Section 4.11
+  // sets it to 3.5 times join_prune_interval, 210 seconds by default. With 65535 (0xffff)
+  // the receiver should hold the state until a canceling Join/Prune arrives or local
+  // policy times it out. RFC 7761 Section 4.9.5 requires the Holdtime to be larger than
+  // the J/P_Override_Interval of the receiving interface. An implementation that holds
+  // one value per router may require all interfaces of a router to use the same value.
+  // default = 210
+  optional uint32 join_prune_hold_time = 12;
 }
 
 // The parameters of the PIM Hello messages sent on an interface (RFC 7761 Sections
@@ -12177,12 +12205,12 @@ message PimIpv6SourceRange {
 // behind this router. The choice selects the kind of state: a shared tree (*,G) join,
 // a source tree (S,G) join, or a (*,G) join followed by a switchover to the source
 // tree. The joins are sent to the upstream neighbor of the interface when the router
-// starts, and are repeated every join_prune_interval of the router. A range can be
-// left and joined again at run time, see State.Protocol.Pim. Flow endpoint: the range
-// can be named in rx_names of a flow. The name selects the port of the interface that
-// carries the range, where the flow packets for the joined groups are received. Nothing
-// is taken from the range into the packet headers: set the source and destination IP
-// addresses and the Ethernet destination of the flow explicitly (01:00:5e followed
+// starts, and are repeated every join_prune_interval of the interface. A range can
+// be left and joined again at run time, see State.Protocol.Pim. Flow endpoint: the
+// range can be named in rx_names of a flow. The name selects the port of the interface
+// that carries the range, where the flow packets for the joined groups are received.
+// Nothing is taken from the range into the packet headers: set the source and destination
+// IP addresses and the Ethernet destination of the flow explicitly (01:00:5e followed
 // by the low 23 bits of the group, RFC 1112 Section 6.4).
 message PimIpv4JoinPruneRange {
 
@@ -12360,13 +12388,13 @@ message PimIpv4SourceList {
 // behind this router. The choice selects the kind of state: a shared tree (*,G) join,
 // a source tree (S,G) join, or a (*,G) join followed by a switchover to the source
 // tree. The joins are sent to the upstream neighbor of the interface when the router
-// starts, and are repeated every join_prune_interval of the router. A range can be
-// left and joined again at run time, see State.Protocol.Pim. Flow endpoint: the range
-// can be named in rx_names of a flow. The name selects the port of the interface that
-// carries the range, where the flow packets for the joined groups are received. Nothing
-// is taken from the range into the packet headers: set the source and destination IP
-// addresses and the Ethernet destination of the flow explicitly (33:33 followed by
-// the low 32 bits of the group, RFC 2464 Section 7).
+// starts, and are repeated every join_prune_interval of the interface. A range can
+// be left and joined again at run time, see State.Protocol.Pim. Flow endpoint: the
+// range can be named in rx_names of a flow. The name selects the port of the interface
+// that carries the range, where the flow packets for the joined groups are received.
+// Nothing is taken from the range into the packet headers: set the source and destination
+// IP addresses and the Ethernet destination of the flow explicitly (33:33 followed
+// by the low 32 bits of the group, RFC 2464 Section 7).
 message PimIpv6JoinPruneRange {
 
   // Globally unique name of an object. It also serves as the primary key for arrays of
@@ -26023,8 +26051,8 @@ message LdpMetric {
 // The request to retrieve PIM per interface metrics/statistics.
 message PimMetricsRequest {
 
-  // The names of PIM interfaces to return results for. An empty list will return results
-  // for all PIM IPv4 and IPv6 interfaces.
+  // The names of PIM interfaces for which results are requested. An empty list will return
+  // results for all PIM IPv4 and IPv6 interfaces.
   // 
   // x-constraint:
   // - /components/schemas/Pim.Ipv4Interface/properties/name

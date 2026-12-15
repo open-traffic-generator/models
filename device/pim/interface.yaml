@@ -1,0 +1,511 @@
+components:
+  schemas:
+    Pim.InterfaceBase:
+      description: >-
+        Properties shared by Pim.Ipv4Interface and Pim.Ipv6Interface. Not a
+        schema in the bundled artifacts; each property is merged inline
+        wherever it is included via x-include.
+      type: object
+      properties:
+        hello:
+          description: >-
+            The Hello message parameters. Omit to use the defaults of every
+            field.
+          $ref: '#/components/schemas/Pim.Hello'
+          x-field-uid: 1
+        dr_priority:
+          description: >-
+            The DR Priority advertised in the DR Priority Hello option (option
+            type 19, RFC 7761 Section 4.9.2) on this interface. A larger value
+            wins the Designated Router election on the link (RFC 7761 Section
+            4.3.2). RFC 7761 Section 4.3.1 defines the default as 1.
+            An implementation that holds one value per router may require all
+            interfaces of a router to use the same value, as RFC 9128 Section
+            2.5 allows for IPv4 and IPv6.
+          type: integer
+          format: uint32
+          default: 1
+          x-field-uid: 2
+        join_prune_interval:
+          description: >-
+            The interval in seconds between periodic Join/Prune messages sent
+            on this interface, t_periodic (RFC 7761 Section 4.11), 60 seconds
+            by default. RFC 7761 Section 4.11 uses the timer value of the
+            interface in context. An implementation that holds one value per
+            router may require all interfaces of a router to use the same
+            value.
+          type: integer
+          format: uint32
+          minimum: 1
+          maximum: 65535
+          default: 60
+          x-field-uid: 3
+        join_prune_hold_time:
+          description: >-
+            The Holdtime in seconds sent in Join/Prune messages on this
+            interface (RFC 7761 Section 4.9.5), that is how long the receiver
+            keeps the Join state. RFC 7761 Section 4.11 sets it to 3.5 times
+            join_prune_interval, 210 seconds by default. With 65535 (0xffff)
+            the receiver should hold the state until a canceling Join/Prune
+            arrives or local policy times it out. RFC 7761 Section 4.9.5
+            requires the Holdtime to be larger than the J/P_Override_Interval
+            of the receiving interface. An implementation that holds one value
+            per router may require all interfaces of a router to use the same
+            value.
+          type: integer
+          format: uint32
+          minimum: 1
+          maximum: 65535
+          default: 210
+          x-field-uid: 4
+
+    Pim.Ipv4Interface:
+      description: >-
+        PIM on one IPv4 interface. The router sends PIM Hello messages (IP
+        protocol 103, RFC 7761 Section 4.9; destination 224.0.0.13, Section
+        4.3.1) and forms a neighbor adjacency with each PIM router found on
+        the link.
+      type: object
+      required: [name, ipv4_name]
+      properties:
+        name:
+          x-include: ../../common/common.yaml#/components/schemas/Named.Object/properties/name
+          x-field-uid: 1
+        ipv4_name:
+          description: >-
+            The globally unique name of the IPv4 interface that runs PIM. It
+            must match the "name" field of an entry in "ipv4_addresses".
+          type: string
+          x-constraint:
+          - '/components/schemas/Device.Ipv4/properties/name'
+          x-field-uid: 2
+        hello:
+          x-include: '#/components/schemas/Pim.InterfaceBase/properties/hello'
+          x-field-uid: 3
+        upstream_neighbor:
+          description: >-
+            The Upstream Neighbor Address placed in Join/Prune messages sent on
+            this interface (RFC 7761 Section 4.9.5). Omit to use the address
+            of the first PIM neighbor learned from a Hello on this link.
+          type: string
+          format: ipv4
+          x-field-uid: 4
+        bidir:
+          description: >-
+            When present, the interface sets the Bidirectional Capable Hello
+            option (option type 22, RFC 5015 Section 3.7.4) and takes part in the
+            Designated Forwarder election (RFC 5015 Section 3.5). Omit for
+            PIM sparse mode only.
+          $ref: '#/components/schemas/Pim.Ipv4Bidir'
+          x-field-uid: 5
+        bootstrap:
+          description: >-
+            When present, the interface takes part in the Bootstrap Router
+            election as a candidate BSR (RFC 5059 Section 3.1). Omit to forward
+            and learn Bootstrap messages only.
+          $ref: './bootstrap.yaml#/components/schemas/Pim.Ipv4Bootstrap'
+          x-field-uid: 6
+        source_ranges:
+          description: >-
+            Multicast sources behind this router, which it announces to the RP
+            in PIM Register messages (RFC 7761 Section 4.4.1).
+          type: array
+          items:
+            $ref: './source.yaml#/components/schemas/Pim.Ipv4SourceRange'
+          x-field-uid: 7
+        join_prune_ranges:
+          description: >-
+            Multicast group membership that this router signals toward its
+            upstream neighbor in Join/Prune messages (RFC 7761 Section 4.5).
+          type: array
+          items:
+            $ref: './joinprune.yaml#/components/schemas/Pim.Ipv4JoinPruneRange'
+          x-field-uid: 8
+        candidate_rp_ranges:
+          description: >-
+            Groups for which this router advertises itself as a candidate RP
+            to the elected BSR in Candidate-RP-Advertisement messages (RFC 5059
+            Section 3.2).
+          type: array
+          items:
+            $ref: './candidaterp.yaml#/components/schemas/Pim.Ipv4CandidateRpRange'
+          x-field-uid: 9
+        dr_priority:
+          x-include: '#/components/schemas/Pim.InterfaceBase/properties/dr_priority'
+          x-field-uid: 10
+        join_prune_interval:
+          x-include: '#/components/schemas/Pim.InterfaceBase/properties/join_prune_interval'
+          x-field-uid: 11
+        join_prune_hold_time:
+          x-include: '#/components/schemas/Pim.InterfaceBase/properties/join_prune_hold_time'
+          x-field-uid: 12
+
+    Pim.Ipv6Interface:
+      description: >-
+        PIM on one IPv6 interface. The router sends PIM Hello messages (IP
+        protocol 103, RFC 7761 Section 4.9; destination ff02::d, Section
+        4.3.1) from the link-local address and forms a neighbor adjacency with
+        each PIM router found on the link.
+      type: object
+      required: [name, ipv6_name]
+      properties:
+        name:
+          x-include: ../../common/common.yaml#/components/schemas/Named.Object/properties/name
+          x-field-uid: 1
+        ipv6_name:
+          description: >-
+            The globally unique name of the IPv6 interface that runs PIM. It
+            must match the "name" field of an entry in "ipv6_addresses".
+          type: string
+          x-constraint:
+          - '/components/schemas/Device.Ipv6/properties/name'
+          x-field-uid: 2
+        hello:
+          x-include: '#/components/schemas/Pim.InterfaceBase/properties/hello'
+          x-field-uid: 3
+        upstream_neighbor:
+          description: >-
+            The Upstream Neighbor Address placed in Join/Prune messages sent on
+            this interface (RFC 7761 Section 4.9.5), a link-local address.
+            Omit to use the address of the first PIM neighbor learned from a
+            Hello on this link.
+          type: string
+          format: ipv6
+          x-field-uid: 4
+        bidir:
+          description: >-
+            When present, the interface sets the Bidirectional Capable Hello
+            option (option type 22, RFC 5015 Section 3.7.4) and takes part in the
+            Designated Forwarder election (RFC 5015 Section 3.5). Omit for
+            PIM sparse mode only.
+          $ref: '#/components/schemas/Pim.Ipv6Bidir'
+          x-field-uid: 5
+        bootstrap:
+          description: >-
+            When present, the interface takes part in the Bootstrap Router
+            election as a candidate BSR (RFC 5059 Section 3.1). Omit to forward
+            and learn Bootstrap messages only.
+          $ref: './bootstrap.yaml#/components/schemas/Pim.Ipv6Bootstrap'
+          x-field-uid: 6
+        source_ranges:
+          description: >-
+            Multicast sources behind this router, which it announces to the RP
+            in PIM Register messages (RFC 7761 Section 4.4.1).
+          type: array
+          items:
+            $ref: './source.yaml#/components/schemas/Pim.Ipv6SourceRange'
+          x-field-uid: 7
+        join_prune_ranges:
+          description: >-
+            Multicast group membership that this router signals toward its
+            upstream neighbor in Join/Prune messages (RFC 7761 Section 4.5).
+          type: array
+          items:
+            $ref: './joinprune.yaml#/components/schemas/Pim.Ipv6JoinPruneRange'
+          x-field-uid: 8
+        candidate_rp_ranges:
+          description: >-
+            Groups for which this router advertises itself as a candidate RP
+            to the elected BSR in Candidate-RP-Advertisement messages (RFC 5059
+            Section 3.2).
+          type: array
+          items:
+            $ref: './candidaterp.yaml#/components/schemas/Pim.Ipv6CandidateRpRange'
+          x-field-uid: 9
+        dr_priority:
+          x-include: '#/components/schemas/Pim.InterfaceBase/properties/dr_priority'
+          x-field-uid: 10
+        join_prune_interval:
+          x-include: '#/components/schemas/Pim.InterfaceBase/properties/join_prune_interval'
+          x-field-uid: 11
+        join_prune_hold_time:
+          x-include: '#/components/schemas/Pim.InterfaceBase/properties/join_prune_hold_time'
+          x-field-uid: 12
+
+    Pim.Hello:
+      description: >-
+        The parameters of the PIM Hello messages sent on an interface (RFC 7761
+        Sections 4.3.1 and 4.9.2).
+      type: object
+      properties:
+        interval:
+          description: >-
+            The interval in seconds between Hello messages, Hello_Period (RFC
+            7761 Section 4.11). Session impact: OTF.
+          type: integer
+          format: uint32
+          minimum: 1
+          maximum: 65535
+          default: 30
+          x-field-uid: 1
+        hold_time:
+          description: >-
+            The Holdtime option (option type 1, RFC 7761 Section 4.9.2) in
+            seconds: how long a neighbor keeps this router reachable. RFC 7761
+            Section 4.11 sets it to 3.5 times interval, 105 seconds by default.
+            With 65535 (0xffff) the neighbor never times this router out. With
+            0 the Hello is a goodbye message, sent by a router whose interface
+            is about to go down (RFC 7761 Sections 4.3.1 and 4.9.2).
+            Session impact: OTF.
+          type: integer
+          format: uint32
+          maximum: 65535
+          default: 105
+          x-field-uid: 2
+        triggered_delay:
+          description: >-
+            Triggered_Hello_Delay in seconds (RFC 7761 Section 4.11): the
+            first Hello after start, and the Hello sent in answer to a new or
+            rebooted neighbor, are delayed by a random time between 0 and this
+            value. Session impact: OTF.
+          type: integer
+          format: uint32
+          maximum: 65535
+          default: 5
+          x-field-uid: 3
+        generation_id:
+          description: >-
+            How the Generation ID option (option type 20, RFC 7761 Section
+            4.9.2) is chosen. The value is fixed while the interface runs and
+            a new one is chosen when PIM starts or restarts on it, which tells
+            neighbors that this router restarted.
+            random - a random 32-bit value, as RFC 7761 Section 4.3.1 says.
+            incremental - the value of the previous start plus one.
+            constant - the same value on every start.
+            disabled - the option is not sent, a negative test, because RFC
+            7761 Section 4.3.1 recommends (SHOULD) including it.
+          type: string
+          default: random
+          x-field-uid: 4
+          x-enum:
+            random:
+              x-field-uid: 1
+            incremental:
+              x-field-uid: 2
+            constant:
+              x-field-uid: 3
+            disabled:
+              x-field-uid: 4
+        lan_prune_delay:
+          description: >-
+            When present, the LAN Prune Delay option (option type 2, RFC 7761
+            Section 4.9.2) is sent. Omit to leave the option out.
+          $ref: '#/components/schemas/Pim.LanPruneDelay'
+          x-field-uid: 5
+
+    Pim.LanPruneDelay:
+      description: >-
+        The LAN Prune Delay Hello option (option type 2, RFC 7761 Section
+        4.9.2), which sets the join suppression behaviour of a LAN.
+      type: object
+      properties:
+        propagation_delay:
+          description: >-
+            Propagation_Delay in milliseconds, the expected delay of messages
+            on the link. It is a 15-bit field (RFC 7761 Section 4.9.2); 500 is
+            the default of RFC 7761 Section 4.11.
+          type: integer
+          format: uint32
+          minimum: 1
+          maximum: 32767
+          default: 500
+          x-field-uid: 1
+        override_interval:
+          description: >-
+            Override_Interval in milliseconds, the time over which a router
+            randomizes a Join sent to override a Prune. It is a 16-bit field
+            (RFC 7761 Section 4.9.2); 2500 is the default of RFC 7761 Section
+            4.11.
+          type: integer
+          format: uint32
+          minimum: 1
+          maximum: 65535
+          default: 2500
+          x-field-uid: 2
+        tracking_disabled:
+          description: >-
+            The T bit of the option (RFC 7761 Section 4.9.2). When true the
+            bit is set, which tells the neighbors that this router can disable
+            Join suppression.
+          type: boolean
+          default: false
+          x-field-uid: 3
+
+    Pim.BidirTimers:
+      description: >-
+        The Designated Forwarder election timers of bidirectional PIM. The
+        values are from RFC 5015 Section 3.6 and the election is Section 3.5.
+      type: object
+      properties:
+        offer_period:
+          description: >-
+            Offer_Period in milliseconds: the wait between repeated Offer and
+            Winner messages (RFC 5015 Section 3.6). Default 100.
+          type: integer
+          format: uint32
+          minimum: 1
+          default: 100
+          x-field-uid: 1
+        backoff_period:
+          description: >-
+            Backoff_Period in milliseconds: the time the acting DF waits
+            between a better Offer and sending Pass (RFC 5015 Section 3.6).
+            Default 1000.
+          type: integer
+          format: uint32
+          minimum: 1
+          default: 1000
+          x-field-uid: 2
+        robustness:
+          description: >-
+            Election_Robustness: the minimum number of election messages that
+            must be lost for the election to fail (RFC 5015 Section 3.6). It
+            also sets how many times a message is repeated, and the offer
+            period before a router declares itself DF is this value times
+            offer_period. Default 3.
+          type: integer
+          format: uint32
+          minimum: 1
+          maximum: 255
+          default: 3
+          x-field-uid: 3
+
+    Pim.BidirBase:
+      description: >-
+        Properties shared by Pim.Ipv4Bidir and Pim.Ipv6Bidir. Not a schema in
+        the bundled artifacts; each property is merged inline wherever it is
+        included via x-include.
+      type: object
+      properties:
+        timers:
+          description: >-
+            The DF election timers. Omit to use the defaults.
+          $ref: '#/components/schemas/Pim.BidirTimers'
+          x-field-uid: 1
+
+    Pim.Ipv4Bidir:
+      description: >-
+        Bidirectional PIM (RFC 5015) on an IPv4 interface.
+      type: object
+      properties:
+        timers:
+          x-include: '#/components/schemas/Pim.BidirBase/properties/timers'
+          x-field-uid: 1
+        rp_metrics:
+          description: >-
+            The metric this router offers in the DF election for a BIDIR RP
+            Address (RFC 5015 Section 3.5). The RPAs themselves come from the
+            ranges of this router, so an entry is only needed for an RPA whose
+            metric should differ from the implementation's own. The comparison
+            uses the PIM-SM Assert rules: the lowest metric_preference wins,
+            then the lowest metric, and if both are equal the highest IP
+            address wins (RFC 7761 Section 4.6.3).
+          type: array
+          items:
+            $ref: '#/components/schemas/Pim.Ipv4BidirRpMetric'
+          x-field-uid: 2
+
+    Pim.Ipv6Bidir:
+      description: >-
+        Bidirectional PIM (RFC 5015) on an IPv6 interface.
+      type: object
+      properties:
+        timers:
+          x-include: '#/components/schemas/Pim.BidirBase/properties/timers'
+          x-field-uid: 1
+        rp_metrics:
+          description: >-
+            The metric this router offers in the DF election for a BIDIR RP
+            Address (RFC 5015 Section 3.5). The RPAs themselves come from the
+            ranges of this router, so an entry is only needed for an RPA whose
+            metric should differ from the implementation's own. The comparison
+            uses the PIM-SM Assert rules: the lowest metric_preference wins,
+            then the lowest metric, and if both are equal the highest IP
+            address wins (RFC 7761 Section 4.6.3).
+          type: array
+          items:
+            $ref: '#/components/schemas/Pim.Ipv6BidirRpMetric'
+          x-field-uid: 2
+
+    Pim.BidirRpMetricBase:
+      description: >-
+        Properties shared by Pim.Ipv4BidirRpMetric and Pim.Ipv6BidirRpMetric.
+        Not a schema in the bundled artifacts; each property is merged inline
+        wherever it is included via x-include.
+      type: object
+      properties:
+        metric_preference:
+          description: >-
+            The Sender Metric Preference, the administrative preference of the
+            unicast routing protocol that supplied the route to the RPA. It is
+            a 32-bit field (RFC 5015 Section 3.7.1) and the lowest value wins.
+            Note this is not the Assert message's Metric Preference, which is
+            31 bits because its top bit is the RPT flag (RFC 7761 Section
+            4.9.6). RFC 5015 states no default; the maximum is used so that a
+            configured RP metric loses to any real route unless it is lowered.
+          type: integer
+          format: uint32
+          default: 4294967295
+          x-field-uid: 1
+        metric:
+          description: >-
+            The Sender Metric, the unicast route metric to the RPA (RFC 5015
+            Section 3.7.1). The lowest value wins.
+          type: integer
+          format: uint32
+          default: 4294967295
+          x-field-uid: 2
+
+    Pim.Ipv4BidirRpMetric:
+      description: >-
+        The metric of this router to one BIDIR RP Address (RFC 5015 Section
+        3.5), used in its DF Offer messages on the interface.
+      type: object
+      required: [rp_address]
+      properties:
+        rp_address:
+          description: >-
+            The RP Address (RPA) whose DF election this metric applies to.
+            It is a key, not new configuration: the set of RPAs a router
+            runs a DF election for follows from the RP addresses already
+            given in the join_prune_ranges and source_ranges of this
+            router, and this entry sets the metric this router offers for
+            one of them. An implementation should report an rp_address
+            that matches no RPA of this router, and should use its own
+            route metric for an RPA that has no entry here.
+          type: string
+          format: ipv4
+          x-field-uid: 1
+        metric_preference:
+          x-include: '#/components/schemas/Pim.BidirRpMetricBase/properties/metric_preference'
+          x-field-uid: 2
+        metric:
+          x-include: '#/components/schemas/Pim.BidirRpMetricBase/properties/metric'
+          x-field-uid: 3
+
+    Pim.Ipv6BidirRpMetric:
+      description: >-
+        The metric of this router to one BIDIR RP Address (RFC 5015 Section
+        3.5), used in its DF Offer messages on the interface.
+      type: object
+      required: [rp_address]
+      properties:
+        rp_address:
+          description: >-
+            The RP Address (RPA) whose DF election this metric applies to.
+            It is a key, not new configuration: the set of RPAs a router
+            runs a DF election for follows from the RP addresses already
+            given in the join_prune_ranges and source_ranges of this
+            router, and this entry sets the metric this router offers for
+            one of them. An implementation should report an rp_address
+            that matches no RPA of this router, and should use its own
+            route metric for an RPA that has no entry here.
+          type: string
+          format: ipv6
+          x-field-uid: 1
+        metric_preference:
+          x-include: '#/components/schemas/Pim.BidirRpMetricBase/properties/metric_preference'
+          x-field-uid: 2
+        metric:
+          x-include: '#/components/schemas/Pim.BidirRpMetricBase/properties/metric'
+          x-field-uid: 3

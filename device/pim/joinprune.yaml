@@ -1,0 +1,516 @@
+components:
+  schemas:
+    Pim.JoinPruneRangeBase:
+      description: >-
+        Properties shared by Pim.Ipv4JoinPruneRange and
+        Pim.Ipv6JoinPruneRange. Not a schema in the bundled artifacts; each
+        property is merged inline wherever it is included via x-include.
+      type: object
+      properties:
+        choice:
+          description: >-
+            The kind of multicast state signalled by the range.
+            star_g - a (*,G) join to the RP tree of each group (RFC 7761
+            Section 4.5.4).
+            source_group - an (S,G) join to the source tree (RFC 7761 Section
+            4.5.5).
+            star_g_to_source_group - a (*,G) join, followed after
+            switch_over_interval by an (S,G) join and a prune of (S,G,rpt)
+            from the RP tree (RFC 7761 Sections 4.2.1, 4.5.5 and 4.5.6).
+            The (*,*,RP) join is not modeled, because RFC 7761 removed it.
+          type: string
+          x-field-uid: 1
+          x-enum:
+            star_g:
+              x-field-uid: 1
+            source_group:
+              x-field-uid: 2
+            star_g_to_source_group:
+              x-field-uid: 3
+        pack_groups:
+          description: >-
+            When true, several group sets are put in one Join/Prune message as
+            far as the message size allows (RFC 7761 Section 4.9.5.2). The Num
+            Groups field is 8 bits, so at most 255 group sets fit in one
+            message. When false each group has its own message.
+          type: boolean
+          default: true
+          x-field-uid: 2
+        flap:
+          description: >-
+            When present, the router leaves and joins the range again at the
+            given interval, to test how the upstream router handles state
+            that comes and goes. Omit for a stable range.
+          $ref: '#/components/schemas/Pim.JoinPruneRange.Flap'
+          x-field-uid: 3
+
+    Pim.JoinPruneGroupBase:
+      description: >-
+        Properties shared by the star_g, source_group and
+        star_g_to_source_group bodies of Pim.Ipv4JoinPruneRange and
+        Pim.Ipv6JoinPruneRange. Not a schema in the bundled artifacts; each
+        property is merged inline wherever it is included via x-include.
+      type: object
+      properties:
+        group_count:
+          description: >-
+            The number of groups, incrementing by one from group_address.
+          type: integer
+          format: uint32
+          minimum: 1
+          default: 1
+          x-field-uid: 1
+        group_source_mapping:
+          description: >-
+            How sources are paired with groups.
+            mesh - every source with every group.
+            one_to_one - the n-th source with the n-th group.
+          type: string
+          default: mesh
+          x-field-uid: 2
+          x-enum:
+            mesh:
+              x-field-uid: 1
+            one_to_one:
+              x-field-uid: 2
+        switch_over_interval:
+          description: >-
+            The time in seconds between the (*,G) Join and the switch to the
+            source tree.
+          type: integer
+          format: uint32
+          maximum: 65535
+          default: 5
+          x-field-uid: 3
+
+    Pim.SourceListBase:
+      description: >-
+        Properties shared by Pim.Ipv4SourceList and Pim.Ipv6SourceList. Not a
+        schema in the bundled artifacts; each property is merged inline
+        wherever it is included via x-include.
+      type: object
+      properties:
+        count:
+          description: >-
+            The number of sources.
+          type: integer
+          format: uint32
+          minimum: 1
+          default: 1
+          x-field-uid: 1
+
+    Pim.Ipv4JoinPruneRange:
+      description: >-
+        A range of IPv4 multicast membership that the router signals upstream
+        in Join/Prune messages (RFC 7761 Section 4.5). It emulates the
+        downstream routers and receivers behind this router. The choice selects
+        the kind of state: a shared tree (*,G) join, a source tree (S,G) join,
+        or a (*,G) join followed by a switchover to the source tree. The
+        joins are sent to the upstream neighbor of the interface when the
+        router starts, and are repeated every join_prune_interval of the
+        interface. A range can be left and joined again at run time, see
+        State.Protocol.Pim.
+        Flow endpoint: the range can be named in rx_names of a flow. The name
+        selects the port of the interface that carries the range, where the
+        flow packets for the joined groups are received. Nothing is taken
+        from the range into the packet headers: set the source and
+        destination IP addresses and the Ethernet destination of the flow
+        explicitly (01:00:5e followed by the low 23 bits of the group, RFC
+        1112 Section 6.4).
+      type: object
+      required: [name, choice]
+      properties:
+        name:
+          x-include: ../../common/common.yaml#/components/schemas/Named.Object/properties/name
+          x-field-uid: 1
+        choice:
+          x-include: '#/components/schemas/Pim.JoinPruneRangeBase/properties/choice'
+          x-field-uid: 2
+        star_g:
+          $ref: '#/components/schemas/Pim.Ipv4JoinPruneRange.StarG'
+          x-field-uid: 3
+        source_group:
+          $ref: '#/components/schemas/Pim.Ipv4JoinPruneRange.SourceGroup'
+          x-field-uid: 4
+        star_g_to_source_group:
+          $ref: '#/components/schemas/Pim.Ipv4JoinPruneRange.StarGToSourceGroup'
+          x-field-uid: 5
+        pack_groups:
+          x-include: '#/components/schemas/Pim.JoinPruneRangeBase/properties/pack_groups'
+          x-field-uid: 6
+        flap:
+          x-include: '#/components/schemas/Pim.JoinPruneRangeBase/properties/flap'
+          x-field-uid: 7
+
+    Pim.Ipv4JoinPruneRange.StarG:
+      description: >-
+        (*,G) membership for a range of IPv4 groups (RFC 7761 Section 4.5.4).
+        The Join carries the RP address as the source with the WC and RPT
+        flags (RFC 7761 Section 4.9.5.1).
+      type: object
+      required: [rp_address]
+      properties:
+        rp_address:
+          description: >-
+            The address of the RP, the root of the shared tree.
+          type: string
+          format: ipv4
+          x-field-uid: 1
+        group_address:
+          description: >-
+            The first IPv4 multicast group address.
+          type: string
+          format: ipv4
+          default: 225.0.0.0
+          x-field-uid: 2
+        group_count:
+          x-include: '#/components/schemas/Pim.JoinPruneGroupBase/properties/group_count'
+          x-field-uid: 3
+        group_prefix_length:
+          description: >-
+            The prefix length of each group entry, the Mask Len of the Encoded
+            Group Address (RFC 7761 Section 4.9.1). The default is the full
+            address length, which joins a single group per entry. A shorter
+            prefix joins a range of groups in one entry, so group_count then
+            counts prefixes, each stepping by one prefix from group_address.
+            RFC 7761 Section 4.5 defines the processing of a single group
+            only, so a receiver may ignore a shorter prefix.
+          type: integer
+          format: uint32
+          minimum: 4
+          maximum: 32
+          default: 32
+          x-field-uid: 5
+        rpt_prune_sources:
+          description: >-
+            When present, an (S,G,rpt) Prune is sent for each source in the
+            list together with the (*,G) Join, to stop these sources on the
+            shared tree (RFC 7761 Section 4.5.6). Omit to send none.
+          $ref: '#/components/schemas/Pim.Ipv4SourceList'
+          x-field-uid: 4
+
+    Pim.Ipv4JoinPruneRange.SourceGroup:
+      description: >-
+        (S,G) membership for a range of IPv4 sources and groups (RFC 7761
+        Section 4.5.5). Joins in the SSM range, 232.0.0.0/8 (RFC 4607), are sent
+        the same way.
+      type: object
+      properties:
+        group_address:
+          description: >-
+            The first IPv4 multicast group address.
+          type: string
+          format: ipv4
+          default: 225.0.0.0
+          x-field-uid: 1
+        group_count:
+          x-include: '#/components/schemas/Pim.JoinPruneGroupBase/properties/group_count'
+          x-field-uid: 2
+        group_prefix_length:
+          description: >-
+            The prefix length of each group entry, the Mask Len of the Encoded
+            Group Address (RFC 7761 Section 4.9.1). The default is the full
+            address length, which joins a single group per entry. A shorter
+            prefix joins a range of groups in one entry, so group_count then
+            counts prefixes, each stepping by one prefix from group_address.
+            RFC 7761 Section 4.5 defines the processing of a single group
+            only, so a receiver may ignore a shorter prefix.
+          type: integer
+          format: uint32
+          minimum: 4
+          maximum: 32
+          default: 32
+          x-field-uid: 5
+        sources:
+          description: >-
+            The sources joined.
+          $ref: '#/components/schemas/Pim.Ipv4SourceList'
+          x-field-uid: 3
+        group_source_mapping:
+          x-include: '#/components/schemas/Pim.JoinPruneGroupBase/properties/group_source_mapping'
+          x-field-uid: 4
+
+    Pim.Ipv4JoinPruneRange.StarGToSourceGroup:
+      description: >-
+        (*,G) membership that switches to (S,G) after switch_over_interval,
+        the last-hop switchover to the shortest path tree (RFC 7761 Section
+        4.2.1).
+      type: object
+      required: [rp_address]
+      properties:
+        rp_address:
+          description: >-
+            The address of the RP, the root of the shared tree.
+          type: string
+          format: ipv4
+          x-field-uid: 1
+        group_address:
+          description: >-
+            The first IPv4 multicast group address.
+          type: string
+          format: ipv4
+          default: 225.0.0.0
+          x-field-uid: 2
+        group_count:
+          x-include: '#/components/schemas/Pim.JoinPruneGroupBase/properties/group_count'
+          x-field-uid: 3
+        group_prefix_length:
+          description: >-
+            The prefix length of each group entry, the Mask Len of the Encoded
+            Group Address (RFC 7761 Section 4.9.1). The default is the full
+            address length, which joins a single group per entry. A shorter
+            prefix joins a range of groups in one entry, so group_count then
+            counts prefixes, each stepping by one prefix from group_address.
+            RFC 7761 Section 4.5 defines the processing of a single group
+            only, so a receiver may ignore a shorter prefix.
+          type: integer
+          format: uint32
+          minimum: 4
+          maximum: 32
+          default: 32
+          x-field-uid: 7
+        sources:
+          description: >-
+            The sources for which the (S,G) Join is sent at the switchover.
+          $ref: '#/components/schemas/Pim.Ipv4SourceList'
+          x-field-uid: 4
+        group_source_mapping:
+          x-include: '#/components/schemas/Pim.JoinPruneGroupBase/properties/group_source_mapping'
+          x-field-uid: 5
+        switch_over_interval:
+          x-include: '#/components/schemas/Pim.JoinPruneGroupBase/properties/switch_over_interval'
+          x-field-uid: 6
+
+    Pim.Ipv4SourceList:
+      description: >-
+        A range of IPv4 source addresses, incrementing by one. In a Join/Prune
+        message the mask length of a source is the full address length, 32
+        (RFC 7761 Section 4.9.5.1).
+      type: object
+      properties:
+        address:
+          description: >-
+            The first source address.
+          type: string
+          format: ipv4
+          default: 0.0.0.1
+          x-field-uid: 1
+        count:
+          x-include: '#/components/schemas/Pim.SourceListBase/properties/count'
+          x-field-uid: 2
+
+    Pim.Ipv6JoinPruneRange:
+      description: >-
+        A range of IPv6 multicast membership that the router signals upstream
+        in Join/Prune messages (RFC 7761 Section 4.5). It emulates the
+        downstream routers and receivers behind this router. The choice selects
+        the kind of state: a shared tree (*,G) join, a source tree (S,G) join,
+        or a (*,G) join followed by a switchover to the source tree. The
+        joins are sent to the upstream neighbor of the interface when the
+        router starts, and are repeated every join_prune_interval of the
+        interface. A range can be left and joined again at run time, see
+        State.Protocol.Pim.
+        Flow endpoint: the range can be named in rx_names of a flow. The name
+        selects the port of the interface that carries the range, where the
+        flow packets for the joined groups are received. Nothing is taken
+        from the range into the packet headers: set the source and
+        destination IP addresses and the Ethernet destination of the flow
+        explicitly (33:33 followed by the low 32 bits of the group, RFC 2464
+        Section 7).
+      type: object
+      required: [name, choice]
+      properties:
+        name:
+          x-include: ../../common/common.yaml#/components/schemas/Named.Object/properties/name
+          x-field-uid: 1
+        choice:
+          x-include: '#/components/schemas/Pim.JoinPruneRangeBase/properties/choice'
+          x-field-uid: 2
+        star_g:
+          $ref: '#/components/schemas/Pim.Ipv6JoinPruneRange.StarG'
+          x-field-uid: 3
+        source_group:
+          $ref: '#/components/schemas/Pim.Ipv6JoinPruneRange.SourceGroup'
+          x-field-uid: 4
+        star_g_to_source_group:
+          $ref: '#/components/schemas/Pim.Ipv6JoinPruneRange.StarGToSourceGroup'
+          x-field-uid: 5
+        pack_groups:
+          x-include: '#/components/schemas/Pim.JoinPruneRangeBase/properties/pack_groups'
+          x-field-uid: 6
+        flap:
+          x-include: '#/components/schemas/Pim.JoinPruneRangeBase/properties/flap'
+          x-field-uid: 7
+
+    Pim.Ipv6JoinPruneRange.StarG:
+      description: >-
+        (*,G) membership for a range of IPv6 groups (RFC 7761 Section 4.5.4).
+        The Join carries the RP address as the source with the WC and RPT
+        flags (RFC 7761 Section 4.9.5.1).
+      type: object
+      required: [rp_address]
+      properties:
+        rp_address:
+          description: >-
+            The address of the RP, the root of the shared tree.
+          type: string
+          format: ipv6
+          x-field-uid: 1
+        group_address:
+          description: >-
+            The first IPv6 multicast group address.
+          type: string
+          format: ipv6
+          default: ff15::1
+          x-field-uid: 2
+        group_count:
+          x-include: '#/components/schemas/Pim.JoinPruneGroupBase/properties/group_count'
+          x-field-uid: 3
+        group_prefix_length:
+          description: >-
+            The prefix length of each group entry, the Mask Len of the Encoded
+            Group Address (RFC 7761 Section 4.9.1). The default is the full
+            address length, which joins a single group per entry. A shorter
+            prefix joins a range of groups in one entry, so group_count then
+            counts prefixes, each stepping by one prefix from group_address.
+            RFC 7761 Section 4.5 defines the processing of a single group
+            only, so a receiver may ignore a shorter prefix.
+          type: integer
+          format: uint32
+          minimum: 8
+          maximum: 128
+          default: 128
+          x-field-uid: 5
+        rpt_prune_sources:
+          description: >-
+            When present, an (S,G,rpt) Prune is sent for each source in the
+            list together with the (*,G) Join, to stop these sources on the
+            shared tree (RFC 7761 Section 4.5.6). Omit to send none.
+          $ref: '#/components/schemas/Pim.Ipv6SourceList'
+          x-field-uid: 4
+
+    Pim.Ipv6JoinPruneRange.SourceGroup:
+      description: >-
+        (S,G) membership for a range of IPv6 sources and groups (RFC 7761
+        Section 4.5.5). Joins in the SSM range, ff3x::/32 (RFC 4607), are sent
+        the same way.
+      type: object
+      properties:
+        group_address:
+          description: >-
+            The first IPv6 multicast group address.
+          type: string
+          format: ipv6
+          default: ff15::1
+          x-field-uid: 1
+        group_count:
+          x-include: '#/components/schemas/Pim.JoinPruneGroupBase/properties/group_count'
+          x-field-uid: 2
+        group_prefix_length:
+          description: >-
+            The prefix length of each group entry, the Mask Len of the Encoded
+            Group Address (RFC 7761 Section 4.9.1). The default is the full
+            address length, which joins a single group per entry. A shorter
+            prefix joins a range of groups in one entry, so group_count then
+            counts prefixes, each stepping by one prefix from group_address.
+            RFC 7761 Section 4.5 defines the processing of a single group
+            only, so a receiver may ignore a shorter prefix.
+          type: integer
+          format: uint32
+          minimum: 8
+          maximum: 128
+          default: 128
+          x-field-uid: 5
+        sources:
+          description: >-
+            The sources joined.
+          $ref: '#/components/schemas/Pim.Ipv6SourceList'
+          x-field-uid: 3
+        group_source_mapping:
+          x-include: '#/components/schemas/Pim.JoinPruneGroupBase/properties/group_source_mapping'
+          x-field-uid: 4
+
+    Pim.Ipv6JoinPruneRange.StarGToSourceGroup:
+      description: >-
+        (*,G) membership that switches to (S,G) after switch_over_interval,
+        the last-hop switchover to the shortest path tree (RFC 7761 Section
+        4.2.1).
+      type: object
+      required: [rp_address]
+      properties:
+        rp_address:
+          description: >-
+            The address of the RP, the root of the shared tree.
+          type: string
+          format: ipv6
+          x-field-uid: 1
+        group_address:
+          description: >-
+            The first IPv6 multicast group address.
+          type: string
+          format: ipv6
+          default: ff15::1
+          x-field-uid: 2
+        group_count:
+          x-include: '#/components/schemas/Pim.JoinPruneGroupBase/properties/group_count'
+          x-field-uid: 3
+        group_prefix_length:
+          description: >-
+            The prefix length of each group entry, the Mask Len of the Encoded
+            Group Address (RFC 7761 Section 4.9.1). The default is the full
+            address length, which joins a single group per entry. A shorter
+            prefix joins a range of groups in one entry, so group_count then
+            counts prefixes, each stepping by one prefix from group_address.
+            RFC 7761 Section 4.5 defines the processing of a single group
+            only, so a receiver may ignore a shorter prefix.
+          type: integer
+          format: uint32
+          minimum: 8
+          maximum: 128
+          default: 128
+          x-field-uid: 7
+        sources:
+          description: >-
+            The sources for which the (S,G) Join is sent at the switchover.
+          $ref: '#/components/schemas/Pim.Ipv6SourceList'
+          x-field-uid: 4
+        group_source_mapping:
+          x-include: '#/components/schemas/Pim.JoinPruneGroupBase/properties/group_source_mapping'
+          x-field-uid: 5
+        switch_over_interval:
+          x-include: '#/components/schemas/Pim.JoinPruneGroupBase/properties/switch_over_interval'
+          x-field-uid: 6
+
+    Pim.Ipv6SourceList:
+      description: >-
+        A range of IPv6 source addresses, incrementing by one. In a Join/Prune
+        message the mask length of a source is the full address length, 128
+        (RFC 7761 Section 4.9.5.1).
+      type: object
+      properties:
+        address:
+          description: >-
+            The first source address.
+          type: string
+          format: ipv6
+          default: 2001::1
+          x-field-uid: 1
+        count:
+          x-include: '#/components/schemas/Pim.SourceListBase/properties/count'
+          x-field-uid: 2
+
+    Pim.JoinPruneRange.Flap:
+      description: >-
+        Periodic leave and join of a Join/Prune range.
+      type: object
+      properties:
+        interval:
+          description: >-
+            The time in seconds between two flap events. Session impact:
+            OTF.
+          type: integer
+          format: uint32
+          minimum: 1
+          maximum: 65535
+          default: 60
+          x-field-uid: 1

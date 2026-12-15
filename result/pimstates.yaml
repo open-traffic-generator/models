@@ -1,0 +1,197 @@
+components:
+  schemas:
+    PimGroupRps.State.Request:
+      description: >-
+        The request to retrieve the group to RP mappings learned by PIM
+        interfaces.
+      type: object
+      properties:
+        interface_names:
+          x-include: './pim.yaml#/components/schemas/Pim.InterfaceResultBase/properties/interface_names'
+          x-field-uid: 1
+
+    PimGroupRps.State:
+      description: >-
+        The group to RP mappings learned on one PIM interface: from the RP-Set
+        of Bootstrap messages, or, on the elected BSR, from received
+        Candidate-RP-Advertisement messages (RFC 5059 Sections 3.3, 3.6 and
+        4.1).
+      type: object
+      properties:
+        interface_name:
+          x-include: './pim.yaml#/components/schemas/Pim.InterfaceResultBase/properties/interface_name'
+          x-field-uid: 1
+        group_rps:
+          description: >-
+            The learned mappings, one entry per group and RP.
+          type: array
+          items:
+            $ref: '#/components/schemas/PimGroupRp.State'
+          x-field-uid: 2
+
+    PimGroupRp.State:
+      description: >-
+        One learned group to RP mapping.
+      type: object
+      properties:
+        group_address:
+          description: >-
+            The IPv4 or IPv6 group address of the mapping.
+          type: string
+          x-field-uid: 1
+        rp_address:
+          description: >-
+            The IPv4 or IPv6 address of the RP for the group.
+          type: string
+          x-field-uid: 2
+        priority:
+          description: >-
+            The RP Priority of the RP for the group (RFC 5059 Section 4.2). A
+            lower value is a higher priority.
+          type: integer
+          format: uint32
+          maximum: 255
+          x-field-uid: 3
+        expiry_time:
+          description: >-
+            The time in seconds left before the mapping expires, from the
+            Holdtime of the RP (RFC 5059 Section 4.2).
+          type: integer
+          format: uint32
+          x-field-uid: 4
+        selected:
+          description: >-
+            True when this RP is the one selected for the group from the
+            RP-Set. RFC 7761 Section 4.7.1 selects by longest match on the
+            group range, then the highest priority (the numerically lowest
+            value), and only when several RPs still tie is the hash function
+            of Section 4.7.2 used to choose between them.
+          type: boolean
+          x-field-uid: 5
+
+    PimBsrs.State.Request:
+      description: >-
+        The request to retrieve the bootstrap router state of PIM interfaces.
+      type: object
+      properties:
+        interface_names:
+          x-include: './pim.yaml#/components/schemas/Pim.InterfaceResultBase/properties/interface_names'
+          x-field-uid: 1
+
+    PimBsr.State:
+      description: >-
+        The bootstrap router state of one PIM interface (RFC 5059 Section 3.1).
+      type: object
+      properties:
+        interface_name:
+          x-include: './pim.yaml#/components/schemas/Pim.InterfaceResultBase/properties/interface_name'
+          x-field-uid: 1
+        local_state:
+          description: >-
+            The state of this interface in the BSR election.
+            not_started - the interface has no bootstrap object, or the
+            election has not started.
+            candidate - a candidate BSR that is not the elected BSR.
+            pending - a candidate BSR that knows of no preferred BSR and is
+            waiting out BS_Rand_Override before declaring itself elected (RFC
+            5059 Sections 3.1.1 and 5).
+            elected - the elected BSR.
+          type: string
+          x-field-uid: 2
+          x-enum:
+            not_started:
+              x-field-uid: 1
+            candidate:
+              x-field-uid: 2
+            pending:
+              x-field-uid: 3
+            elected:
+              x-field-uid: 4
+        elected_bsr_address:
+          description: >-
+            The IPv4 or IPv6 address of the elected BSR. It is absent when no
+            BSR is known.
+          type: string
+          x-field-uid: 3
+        elected_bsr_priority:
+          description: >-
+            The BSR Priority of the elected BSR (RFC 5059 Section 3.1). It is
+            absent when no BSR is known.
+          type: integer
+          format: uint32
+          maximum: 255
+          x-field-uid: 4
+        last_bootstrap_message_time:
+          description: >-
+            The time in seconds since the last Bootstrap message was sent, on
+            the elected BSR, or received (RFC 5059 Sections 3.1.1 and 3.4).
+          type: integer
+          format: uint32
+          x-field-uid: 5
+
+    PimBidirRps.State.Request:
+      description: >-
+        The request to retrieve the bidirectional PIM Designated Forwarder
+        state of PIM interfaces.
+      type: object
+      properties:
+        interface_names:
+          x-include: './pim.yaml#/components/schemas/Pim.InterfaceResultBase/properties/interface_names'
+          x-field-uid: 1
+
+    PimBidirRps.State:
+      description: >-
+        The Designated Forwarder election result of one PIM interface for each
+        BIDIR RP Address (RFC 5015 Section 3.5).
+      type: object
+      properties:
+        interface_name:
+          x-include: './pim.yaml#/components/schemas/Pim.InterfaceResultBase/properties/interface_name'
+          x-field-uid: 1
+        bidir_rps:
+          description: >-
+            One entry per RP Address.
+          type: array
+          items:
+            $ref: '#/components/schemas/PimBidirRp.State'
+          x-field-uid: 2
+
+    PimBidirRp.State:
+      description: >-
+        The Designated Forwarder (DF) of the link for one BIDIR RP Address.
+      type: object
+      properties:
+        rp_address:
+          description: >-
+            The IPv4 or IPv6 BIDIR RP Address.
+          type: string
+          x-field-uid: 1
+        df_address:
+          description: >-
+            The address of the router that won the DF election for the RP
+            Address.
+          type: string
+          x-field-uid: 2
+        df_status:
+          description: >-
+            self - this interface is the DF. other - another router is the DF.
+          type: string
+          x-field-uid: 3
+          x-enum:
+            self:
+              x-field-uid: 1
+            other:
+              x-field-uid: 2
+        metric_preference:
+          description: >-
+            The Sender Metric Preference of the DF winner (RFC 5015 Section
+            3.7.1).
+          type: integer
+          format: uint32
+          x-field-uid: 4
+        metric:
+          description: >-
+            The Sender Metric of the DF winner (RFC 5015 Section 3.7.1).
+          type: integer
+          format: uint32
+          x-field-uid: 5

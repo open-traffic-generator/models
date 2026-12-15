@@ -1,11 +1,70 @@
 components:
   schemas:
+    Pim.InterfaceBase:
+      description: >-
+        Properties shared by Pim.Ipv4Interface and Pim.Ipv6Interface. Not a
+        schema in the bundled artifacts; each property is merged inline
+        wherever it is included via x-include.
+      type: object
+      properties:
+        hello:
+          description: >-
+            The Hello message parameters. Omit to use the defaults of every
+            field.
+          $ref: '#/components/schemas/Pim.Hello'
+          x-field-uid: 1
+        dr_priority:
+          description: >-
+            The DR Priority advertised in the DR Priority Hello option (option
+            type 19, RFC 7761 Section 4.9.2) on this interface. A larger value
+            wins the Designated Router election on the link (RFC 7761 Section
+            4.3.2). RFC 7761 Section 4.3.1 defines the default as 1.
+            An implementation that holds one value per router may require all
+            interfaces of a router to use the same value, as RFC 9128 Section
+            2.5 allows for IPv4 and IPv6.
+          type: integer
+          format: uint32
+          default: 1
+          x-field-uid: 2
+        join_prune_interval:
+          description: >-
+            The interval in seconds between periodic Join/Prune messages sent
+            on this interface, t_periodic (RFC 7761 Section 4.11), 60 seconds
+            by default. RFC 7761 Section 4.11 uses the timer value of the
+            interface in context. An implementation that holds one value per
+            router may require all interfaces of a router to use the same
+            value.
+          type: integer
+          format: uint32
+          minimum: 1
+          maximum: 65535
+          default: 60
+          x-field-uid: 3
+        join_prune_hold_time:
+          description: >-
+            The Holdtime in seconds sent in Join/Prune messages on this
+            interface (RFC 7761 Section 4.9.5), that is how long the receiver
+            keeps the Join state. RFC 7761 Section 4.11 sets it to 3.5 times
+            join_prune_interval, 210 seconds by default. With 65535 (0xffff)
+            the receiver should hold the state until a canceling Join/Prune
+            arrives or local policy times it out. RFC 7761 Section 4.9.5
+            requires the Holdtime to be larger than the J/P_Override_Interval
+            of the receiving interface. An implementation that holds one value
+            per router may require all interfaces of a router to use the same
+            value.
+          type: integer
+          format: uint32
+          minimum: 1
+          maximum: 65535
+          default: 210
+          x-field-uid: 4
+
     Pim.Ipv4Interface:
       description: >-
         PIM on one IPv4 interface. The router sends PIM Hello messages (IP
         protocol 103, RFC 7761 Section 4.9; destination 224.0.0.13, Section
-        4.3.1) and forms
-        a neighbor adjacency with each PIM router found on the link.
+        4.3.1) and forms a neighbor adjacency with each PIM router found on
+        the link.
       type: object
       required: [name, ipv4_name]
       properties:
@@ -21,10 +80,7 @@ components:
           - '/components/schemas/Device.Ipv4/properties/name'
           x-field-uid: 2
         hello:
-          description: >-
-            The Hello message parameters. Omit to use the defaults of every
-            field.
-          $ref: '#/components/schemas/Pim.Hello'
+          x-include: '#/components/schemas/Pim.InterfaceBase/properties/hello'
           x-field-uid: 3
         upstream_neighbor:
           description: >-
@@ -74,14 +130,22 @@ components:
           items:
             $ref: './candidaterp.yaml#/components/schemas/Pim.Ipv4CandidateRpRange'
           x-field-uid: 9
+        dr_priority:
+          x-include: '#/components/schemas/Pim.InterfaceBase/properties/dr_priority'
+          x-field-uid: 10
+        join_prune_interval:
+          x-include: '#/components/schemas/Pim.InterfaceBase/properties/join_prune_interval'
+          x-field-uid: 11
+        join_prune_hold_time:
+          x-include: '#/components/schemas/Pim.InterfaceBase/properties/join_prune_hold_time'
+          x-field-uid: 12
 
     Pim.Ipv6Interface:
       description: >-
         PIM on one IPv6 interface. The router sends PIM Hello messages (IP
         protocol 103, RFC 7761 Section 4.9; destination ff02::d, Section
-        4.3.1) from the
-        link-local address and forms a neighbor adjacency with each PIM router
-        found on the link.
+        4.3.1) from the link-local address and forms a neighbor adjacency with
+        each PIM router found on the link.
       type: object
       required: [name, ipv6_name]
       properties:
@@ -97,10 +161,7 @@ components:
           - '/components/schemas/Device.Ipv6/properties/name'
           x-field-uid: 2
         hello:
-          description: >-
-            The Hello message parameters. Omit to use the defaults of every
-            field.
-          $ref: '#/components/schemas/Pim.Hello'
+          x-include: '#/components/schemas/Pim.InterfaceBase/properties/hello'
           x-field-uid: 3
         upstream_neighbor:
           description: >-
@@ -151,6 +212,15 @@ components:
           items:
             $ref: './candidaterp.yaml#/components/schemas/Pim.Ipv6CandidateRpRange'
           x-field-uid: 9
+        dr_priority:
+          x-include: '#/components/schemas/Pim.InterfaceBase/properties/dr_priority'
+          x-field-uid: 10
+        join_prune_interval:
+          x-include: '#/components/schemas/Pim.InterfaceBase/properties/join_prune_interval'
+          x-field-uid: 11
+        join_prune_hold_time:
+          x-include: '#/components/schemas/Pim.InterfaceBase/properties/join_prune_hold_time'
+          x-field-uid: 12
 
     Pim.Hello:
       description: >-
@@ -300,15 +370,26 @@ components:
           default: 3
           x-field-uid: 3
 
-    Pim.Ipv4Bidir:
+    Pim.BidirBase:
       description: >-
-        Bidirectional PIM (RFC 5015) on an IPv4 interface.
+        Properties shared by Pim.Ipv4Bidir and Pim.Ipv6Bidir. Not a schema in
+        the bundled artifacts; each property is merged inline wherever it is
+        included via x-include.
       type: object
       properties:
         timers:
           description: >-
             The DF election timers. Omit to use the defaults.
           $ref: '#/components/schemas/Pim.BidirTimers'
+          x-field-uid: 1
+
+    Pim.Ipv4Bidir:
+      description: >-
+        Bidirectional PIM (RFC 5015) on an IPv4 interface.
+      type: object
+      properties:
+        timers:
+          x-include: '#/components/schemas/Pim.BidirBase/properties/timers'
           x-field-uid: 1
         rp_metrics:
           description: >-
@@ -330,9 +411,7 @@ components:
       type: object
       properties:
         timers:
-          description: >-
-            The DF election timers. Omit to use the defaults.
-          $ref: '#/components/schemas/Pim.BidirTimers'
+          x-include: '#/components/schemas/Pim.BidirBase/properties/timers'
           x-field-uid: 1
         rp_metrics:
           description: >-
@@ -346,6 +425,35 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Pim.Ipv6BidirRpMetric'
+          x-field-uid: 2
+
+    Pim.BidirRpMetricBase:
+      description: >-
+        Properties shared by Pim.Ipv4BidirRpMetric and Pim.Ipv6BidirRpMetric.
+        Not a schema in the bundled artifacts; each property is merged inline
+        wherever it is included via x-include.
+      type: object
+      properties:
+        metric_preference:
+          description: >-
+            The Sender Metric Preference, the administrative preference of the
+            unicast routing protocol that supplied the route to the RPA. It is
+            a 32-bit field (RFC 5015 Section 3.7.1) and the lowest value wins.
+            Note this is not the Assert message's Metric Preference, which is
+            31 bits because its top bit is the RPT flag (RFC 7761 Section
+            4.9.6). RFC 5015 states no default; the maximum is used so that a
+            configured RP metric loses to any real route unless it is lowered.
+          type: integer
+          format: uint32
+          default: 4294967295
+          x-field-uid: 1
+        metric:
+          description: >-
+            The Sender Metric, the unicast route metric to the RPA (RFC 5015
+            Section 3.7.1). The lowest value wins.
+          type: integer
+          format: uint32
+          default: 4294967295
           x-field-uid: 2
 
     Pim.Ipv4BidirRpMetric:
@@ -369,25 +477,10 @@ components:
           format: ipv4
           x-field-uid: 1
         metric_preference:
-          description: >-
-            The Sender Metric Preference, the administrative preference of the
-            unicast routing protocol that supplied the route to the RPA. It is
-            a 32-bit field (RFC 5015 Section 3.7.1) and the lowest value wins.
-            Note this is not the Assert message's Metric Preference, which is
-            31 bits because its top bit is the RPT flag (RFC 7761 Section
-            4.9.6). RFC 5015 states no default; the maximum is used so that a
-            configured RP metric loses to any real route unless it is lowered.
-          type: integer
-          format: uint32
-          default: 4294967295
+          x-include: '#/components/schemas/Pim.BidirRpMetricBase/properties/metric_preference'
           x-field-uid: 2
         metric:
-          description: >-
-            The Sender Metric, the unicast route metric to the RPA (RFC 5015
-            Section 3.7.1). The lowest value wins.
-          type: integer
-          format: uint32
-          default: 4294967295
+          x-include: '#/components/schemas/Pim.BidirRpMetricBase/properties/metric'
           x-field-uid: 3
 
     Pim.Ipv6BidirRpMetric:
@@ -411,23 +504,8 @@ components:
           format: ipv6
           x-field-uid: 1
         metric_preference:
-          description: >-
-            The Sender Metric Preference, the administrative preference of the
-            unicast routing protocol that supplied the route to the RPA. It is
-            a 32-bit field (RFC 5015 Section 3.7.1) and the lowest value wins.
-            Note this is not the Assert message's Metric Preference, which is
-            31 bits because its top bit is the RPT flag (RFC 7761 Section
-            4.9.6). RFC 5015 states no default; the maximum is used so that a
-            configured RP metric loses to any real route unless it is lowered.
-          type: integer
-          format: uint32
-          default: 4294967295
+          x-include: '#/components/schemas/Pim.BidirRpMetricBase/properties/metric_preference'
           x-field-uid: 2
         metric:
-          description: >-
-            The Sender Metric, the unicast route metric to the RPA (RFC 5015
-            Section 3.7.1). The lowest value wins.
-          type: integer
-          format: uint32
-          default: 4294967295
+          x-include: '#/components/schemas/Pim.BidirRpMetricBase/properties/metric'
           x-field-uid: 3

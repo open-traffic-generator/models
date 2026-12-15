@@ -1,5 +1,104 @@
 components:
   schemas:
+    Pim.JoinPruneRangeBase:
+      description: >-
+        Properties shared by Pim.Ipv4JoinPruneRange and
+        Pim.Ipv6JoinPruneRange. Not a schema in the bundled artifacts; each
+        property is merged inline wherever it is included via x-include.
+      type: object
+      properties:
+        choice:
+          description: >-
+            The kind of multicast state signalled by the range.
+            star_g - a (*,G) join to the RP tree of each group (RFC 7761
+            Section 4.5.4).
+            source_group - an (S,G) join to the source tree (RFC 7761 Section
+            4.5.5).
+            star_g_to_source_group - a (*,G) join, followed after
+            switch_over_interval by an (S,G) join and a prune of (S,G,rpt)
+            from the RP tree (RFC 7761 Sections 4.2.1, 4.5.5 and 4.5.6).
+            The (*,*,RP) join is not modeled, because RFC 7761 removed it.
+          type: string
+          x-field-uid: 1
+          x-enum:
+            star_g:
+              x-field-uid: 1
+            source_group:
+              x-field-uid: 2
+            star_g_to_source_group:
+              x-field-uid: 3
+        pack_groups:
+          description: >-
+            When true, several group sets are put in one Join/Prune message as
+            far as the message size allows (RFC 7761 Section 4.9.5.2). The Num
+            Groups field is 8 bits, so at most 255 group sets fit in one
+            message. When false each group has its own message.
+          type: boolean
+          default: true
+          x-field-uid: 2
+        flap:
+          description: >-
+            When present, the router leaves and joins the range again at the
+            given interval, to test how the upstream router handles state
+            that comes and goes. Omit for a stable range.
+          $ref: '#/components/schemas/Pim.JoinPruneRange.Flap'
+          x-field-uid: 3
+
+    Pim.JoinPruneGroupBase:
+      description: >-
+        Properties shared by the star_g, source_group and
+        star_g_to_source_group bodies of Pim.Ipv4JoinPruneRange and
+        Pim.Ipv6JoinPruneRange. Not a schema in the bundled artifacts; each
+        property is merged inline wherever it is included via x-include.
+      type: object
+      properties:
+        group_count:
+          description: >-
+            The number of groups, incrementing by one from group_address.
+          type: integer
+          format: uint32
+          minimum: 1
+          default: 1
+          x-field-uid: 1
+        group_source_mapping:
+          description: >-
+            How sources are paired with groups.
+            mesh - every source with every group.
+            one_to_one - the n-th source with the n-th group.
+          type: string
+          default: mesh
+          x-field-uid: 2
+          x-enum:
+            mesh:
+              x-field-uid: 1
+            one_to_one:
+              x-field-uid: 2
+        switch_over_interval:
+          description: >-
+            The time in seconds between the (*,G) Join and the switch to the
+            source tree.
+          type: integer
+          format: uint32
+          maximum: 65535
+          default: 5
+          x-field-uid: 3
+
+    Pim.SourceListBase:
+      description: >-
+        Properties shared by Pim.Ipv4SourceList and Pim.Ipv6SourceList. Not a
+        schema in the bundled artifacts; each property is merged inline
+        wherever it is included via x-include.
+      type: object
+      properties:
+        count:
+          description: >-
+            The number of sources.
+          type: integer
+          format: uint32
+          minimum: 1
+          default: 1
+          x-field-uid: 1
+
     Pim.Ipv4JoinPruneRange:
       description: >-
         A range of IPv4 multicast membership that the router signals upstream
@@ -9,7 +108,7 @@ components:
         or a (*,G) join followed by a switchover to the source tree. The
         joins are sent to the upstream neighbor of the interface when the
         router starts, and are repeated every join_prune_interval of the
-        router. A range can be left and joined again at run time, see
+        interface. A range can be left and joined again at run time, see
         State.Protocol.Pim.
         Flow endpoint: the range can be named in rx_names of a flow. The name
         selects the port of the interface that carries the range, where the
@@ -25,25 +124,8 @@ components:
           x-include: ../../common/common.yaml#/components/schemas/Named.Object/properties/name
           x-field-uid: 1
         choice:
-          description: >-
-            The kind of multicast state signalled by the range.
-            star_g - a (*,G) join to the RP tree of each group (RFC 7761
-            Section 4.5.4).
-            source_group - an (S,G) join to the source tree (RFC 7761 Section
-            4.5.5).
-            star_g_to_source_group - a (*,G) join, followed after
-            switch_over_interval by an (S,G) join and a prune of (S,G,rpt)
-            from the RP tree (RFC 7761 Sections 4.2.1, 4.5.5 and 4.5.6).
-            The (*,*,RP) join is not modeled, because RFC 7761 removed it.
-          type: string
+          x-include: '#/components/schemas/Pim.JoinPruneRangeBase/properties/choice'
           x-field-uid: 2
-          x-enum:
-            star_g:
-              x-field-uid: 1
-            source_group:
-              x-field-uid: 2
-            star_g_to_source_group:
-              x-field-uid: 3
         star_g:
           $ref: '#/components/schemas/Pim.Ipv4JoinPruneRange.StarG'
           x-field-uid: 3
@@ -54,20 +136,10 @@ components:
           $ref: '#/components/schemas/Pim.Ipv4JoinPruneRange.StarGToSourceGroup'
           x-field-uid: 5
         pack_groups:
-          description: >-
-            When true, several group sets are put in one Join/Prune message as
-            far as the message size allows (RFC 7761 Section 4.9.5.2). The Num
-            Groups field is 8 bits, so at most 255 group sets fit in one
-            message. When false each group has its own message.
-          type: boolean
-          default: true
+          x-include: '#/components/schemas/Pim.JoinPruneRangeBase/properties/pack_groups'
           x-field-uid: 6
         flap:
-          description: >-
-            When present, the router leaves and joins the range again at the
-            given interval, to test how the upstream router handles state
-            that comes and goes. Omit for a stable range.
-          $ref: '#/components/schemas/Pim.JoinPruneRange.Flap'
+          x-include: '#/components/schemas/Pim.JoinPruneRangeBase/properties/flap'
           x-field-uid: 7
 
     Pim.Ipv4JoinPruneRange.StarG:
@@ -92,12 +164,7 @@ components:
           default: 225.0.0.0
           x-field-uid: 2
         group_count:
-          description: >-
-            The number of groups, incrementing by one from group_address.
-          type: integer
-          format: uint32
-          minimum: 1
-          default: 1
+          x-include: '#/components/schemas/Pim.JoinPruneGroupBase/properties/group_count'
           x-field-uid: 3
         group_prefix_length:
           description: >-
@@ -137,12 +204,7 @@ components:
           default: 225.0.0.0
           x-field-uid: 1
         group_count:
-          description: >-
-            The number of groups, incrementing by one from group_address.
-          type: integer
-          format: uint32
-          minimum: 1
-          default: 1
+          x-include: '#/components/schemas/Pim.JoinPruneGroupBase/properties/group_count'
           x-field-uid: 2
         group_prefix_length:
           description: >-
@@ -165,18 +227,8 @@ components:
           $ref: '#/components/schemas/Pim.Ipv4SourceList'
           x-field-uid: 3
         group_source_mapping:
-          description: >-
-            How sources are paired with groups.
-            mesh - every source with every group.
-            one_to_one - the n-th source with the n-th group.
-          type: string
-          default: mesh
+          x-include: '#/components/schemas/Pim.JoinPruneGroupBase/properties/group_source_mapping'
           x-field-uid: 4
-          x-enum:
-            mesh:
-              x-field-uid: 1
-            one_to_one:
-              x-field-uid: 2
 
     Pim.Ipv4JoinPruneRange.StarGToSourceGroup:
       description: >-
@@ -200,12 +252,7 @@ components:
           default: 225.0.0.0
           x-field-uid: 2
         group_count:
-          description: >-
-            The number of groups, incrementing by one from group_address.
-          type: integer
-          format: uint32
-          minimum: 1
-          default: 1
+          x-include: '#/components/schemas/Pim.JoinPruneGroupBase/properties/group_count'
           x-field-uid: 3
         group_prefix_length:
           description: >-
@@ -228,26 +275,10 @@ components:
           $ref: '#/components/schemas/Pim.Ipv4SourceList'
           x-field-uid: 4
         group_source_mapping:
-          description: >-
-            How sources are paired with groups.
-            mesh - every source with every group.
-            one_to_one - the n-th source with the n-th group.
-          type: string
-          default: mesh
+          x-include: '#/components/schemas/Pim.JoinPruneGroupBase/properties/group_source_mapping'
           x-field-uid: 5
-          x-enum:
-            mesh:
-              x-field-uid: 1
-            one_to_one:
-              x-field-uid: 2
         switch_over_interval:
-          description: >-
-            The time in seconds between the (*,G) Join and the switch to the
-            source tree.
-          type: integer
-          format: uint32
-          maximum: 65535
-          default: 5
+          x-include: '#/components/schemas/Pim.JoinPruneGroupBase/properties/switch_over_interval'
           x-field-uid: 6
 
     Pim.Ipv4SourceList:
@@ -265,12 +296,7 @@ components:
           default: 0.0.0.1
           x-field-uid: 1
         count:
-          description: >-
-            The number of sources.
-          type: integer
-          format: uint32
-          minimum: 1
-          default: 1
+          x-include: '#/components/schemas/Pim.SourceListBase/properties/count'
           x-field-uid: 2
 
     Pim.Ipv6JoinPruneRange:
@@ -282,7 +308,7 @@ components:
         or a (*,G) join followed by a switchover to the source tree. The
         joins are sent to the upstream neighbor of the interface when the
         router starts, and are repeated every join_prune_interval of the
-        router. A range can be left and joined again at run time, see
+        interface. A range can be left and joined again at run time, see
         State.Protocol.Pim.
         Flow endpoint: the range can be named in rx_names of a flow. The name
         selects the port of the interface that carries the range, where the
@@ -298,25 +324,8 @@ components:
           x-include: ../../common/common.yaml#/components/schemas/Named.Object/properties/name
           x-field-uid: 1
         choice:
-          description: >-
-            The kind of multicast state signalled by the range.
-            star_g - a (*,G) join to the RP tree of each group (RFC 7761
-            Section 4.5.4).
-            source_group - an (S,G) join to the source tree (RFC 7761 Section
-            4.5.5).
-            star_g_to_source_group - a (*,G) join, followed after
-            switch_over_interval by an (S,G) join and a prune of (S,G,rpt)
-            from the RP tree (RFC 7761 Sections 4.2.1, 4.5.5 and 4.5.6).
-            The (*,*,RP) join is not modeled, because RFC 7761 removed it.
-          type: string
+          x-include: '#/components/schemas/Pim.JoinPruneRangeBase/properties/choice'
           x-field-uid: 2
-          x-enum:
-            star_g:
-              x-field-uid: 1
-            source_group:
-              x-field-uid: 2
-            star_g_to_source_group:
-              x-field-uid: 3
         star_g:
           $ref: '#/components/schemas/Pim.Ipv6JoinPruneRange.StarG'
           x-field-uid: 3
@@ -327,20 +336,10 @@ components:
           $ref: '#/components/schemas/Pim.Ipv6JoinPruneRange.StarGToSourceGroup'
           x-field-uid: 5
         pack_groups:
-          description: >-
-            When true, several group sets are put in one Join/Prune message as
-            far as the message size allows (RFC 7761 Section 4.9.5.2). The Num
-            Groups field is 8 bits, so at most 255 group sets fit in one
-            message. When false each group has its own message.
-          type: boolean
-          default: true
+          x-include: '#/components/schemas/Pim.JoinPruneRangeBase/properties/pack_groups'
           x-field-uid: 6
         flap:
-          description: >-
-            When present, the router leaves and joins the range again at the
-            given interval, to test how the upstream router handles state
-            that comes and goes. Omit for a stable range.
-          $ref: '#/components/schemas/Pim.JoinPruneRange.Flap'
+          x-include: '#/components/schemas/Pim.JoinPruneRangeBase/properties/flap'
           x-field-uid: 7
 
     Pim.Ipv6JoinPruneRange.StarG:
@@ -365,12 +364,7 @@ components:
           default: ff15::1
           x-field-uid: 2
         group_count:
-          description: >-
-            The number of groups, incrementing by one from group_address.
-          type: integer
-          format: uint32
-          minimum: 1
-          default: 1
+          x-include: '#/components/schemas/Pim.JoinPruneGroupBase/properties/group_count'
           x-field-uid: 3
         group_prefix_length:
           description: >-
@@ -410,12 +404,7 @@ components:
           default: ff15::1
           x-field-uid: 1
         group_count:
-          description: >-
-            The number of groups, incrementing by one from group_address.
-          type: integer
-          format: uint32
-          minimum: 1
-          default: 1
+          x-include: '#/components/schemas/Pim.JoinPruneGroupBase/properties/group_count'
           x-field-uid: 2
         group_prefix_length:
           description: >-
@@ -438,18 +427,8 @@ components:
           $ref: '#/components/schemas/Pim.Ipv6SourceList'
           x-field-uid: 3
         group_source_mapping:
-          description: >-
-            How sources are paired with groups.
-            mesh - every source with every group.
-            one_to_one - the n-th source with the n-th group.
-          type: string
-          default: mesh
+          x-include: '#/components/schemas/Pim.JoinPruneGroupBase/properties/group_source_mapping'
           x-field-uid: 4
-          x-enum:
-            mesh:
-              x-field-uid: 1
-            one_to_one:
-              x-field-uid: 2
 
     Pim.Ipv6JoinPruneRange.StarGToSourceGroup:
       description: >-
@@ -473,12 +452,7 @@ components:
           default: ff15::1
           x-field-uid: 2
         group_count:
-          description: >-
-            The number of groups, incrementing by one from group_address.
-          type: integer
-          format: uint32
-          minimum: 1
-          default: 1
+          x-include: '#/components/schemas/Pim.JoinPruneGroupBase/properties/group_count'
           x-field-uid: 3
         group_prefix_length:
           description: >-
@@ -501,26 +475,10 @@ components:
           $ref: '#/components/schemas/Pim.Ipv6SourceList'
           x-field-uid: 4
         group_source_mapping:
-          description: >-
-            How sources are paired with groups.
-            mesh - every source with every group.
-            one_to_one - the n-th source with the n-th group.
-          type: string
-          default: mesh
+          x-include: '#/components/schemas/Pim.JoinPruneGroupBase/properties/group_source_mapping'
           x-field-uid: 5
-          x-enum:
-            mesh:
-              x-field-uid: 1
-            one_to_one:
-              x-field-uid: 2
         switch_over_interval:
-          description: >-
-            The time in seconds between the (*,G) Join and the switch to the
-            source tree.
-          type: integer
-          format: uint32
-          maximum: 65535
-          default: 5
+          x-include: '#/components/schemas/Pim.JoinPruneGroupBase/properties/switch_over_interval'
           x-field-uid: 6
 
     Pim.Ipv6SourceList:
@@ -538,12 +496,7 @@ components:
           default: 2001::1
           x-field-uid: 1
         count:
-          description: >-
-            The number of sources.
-          type: integer
-          format: uint32
-          minimum: 1
-          default: 1
+          x-include: '#/components/schemas/Pim.SourceListBase/properties/count'
           x-field-uid: 2
 
     Pim.JoinPruneRange.Flap:

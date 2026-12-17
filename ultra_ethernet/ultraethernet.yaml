@@ -69,7 +69,7 @@ components:
         LLR_INIT, LLR_INIT_ECHO) and CBFC (CF_Update) messages in the 64B/66B block
         stream.
 
-        Reference: UE-Specification-1.0.3 Section 6.2 (Control Ordered Sets); CtlOS
+        Reference: UE-Specification-1.1 Section 6.2 (Control Ordered Sets); CtlOS
         spacing rules Section.
       type: object
       properties:
@@ -102,10 +102,11 @@ components:
       properties:
         min_spacing:
           description: |-
-            The minimum spacing, in bytes, between successive transmitted CtlOS.
+            The minimum spacing, in bytes, between successive transmitted CtlOS. The
+            specification requires at least 400 bytes (Sections 5.1.3, 5.2.11.2).
           type: integer
           format: uint32
-          minimum: 320
+          minimum: 400
           maximum: 32760
           default: 400
           x-field-uid: 1
@@ -113,19 +114,22 @@ components:
           description: |-
             The minimum number of bytes from the start of a frame before a CtlOS
             may be inserted. Used to mitigate the impact on per-frame switch latency.
+            The specification does not allow a CtlOS in the first 256 bytes of a
+            frame (Sections 5.1.3, 5.2.11.2).
           type: integer
           format: uint32
-          minimum: 64
+          minimum: 256
           maximum: 1008
           default: 256
           x-field-uid: 2
         min_spacing_within_frame:
           description: |-
             The minimum spacing, in bytes, between two CtlOS inserted within the same
-            frame so that underrun can be managed on cut-through switches.
+            frame so that underrun can be managed on cut-through switches. The
+            specification requires at least 2048 bytes (Sections 5.1.3, 5.2.11.2).
           type: integer
           format: uint32
-          minimum: 1024
+          minimum: 2048
           maximum: 8184
           default: 2048
           x-field-uid: 3
@@ -139,29 +143,6 @@ components:
           maximum: 16384
           default: 2048
           x-field-uid: 4
-        cbfc_cf_min_timer:
-          description: |-
-            The minimum spacing, in bytes, between successive transmitted CBFC
-            CF_Update messages. Guarantees a minimum spacing so that minimal bandwidth
-            overhead is used for these messages. The specification requires support
-            down to 8 bytes; an implementation may enforce a higher floor.
-          type: integer
-          format: uint32
-          minimum: 8
-          maximum: 131072
-          default: 800
-          x-field-uid: 5
-        cbfc_cf_max_timer:
-          description: |-
-            The maximum spacing, in bytes, between successive transmitted CBFC
-            CF_Update messages. Used to periodically refresh credit freed values in
-            case a previous CF_Update message was lost.
-          type: integer
-          format: uint32
-          minimum: 16384
-          maximum: 1048576
-          default: 65536
-          x-field-uid: 6
 
     UltraEthernet.Phy.RxControlOrderedSet:
       description: |-
@@ -328,7 +309,7 @@ components:
         init_data:
           description: |-
             The init_data carried in transmitted LLR_INIT CtlOS and echoed back in
-            LLR_INIT_ECHO (UE-Specification-1.0.3 Section 5.1.9.1.1).
+            LLR_INIT_ECHO (UE-Specification-1.1 Section 5.1.9.1.1).
           $ref: '#/components/schemas/UltraEthernet.Llr.InitData'
           x-field-uid: 12
         initial_sequence:
@@ -477,55 +458,51 @@ components:
           maximum: 127
           default: -4
           x-field-uid: 3
-        mapping:
+        classifier_precedence:
           description: |-
-            The packet header field(s) used to classify packets into virtual channels.
-            The mac.vlan.pcp_dei classifier may be used on its own or combined with
-            one of the IPv4 ip.dscp or IPv6 ip.dscp classifiers.
-          type: string
-          default: vlan_pcp_dei
+            The packet header fields used to classify packets into virtual channels,
+            in order of precedence. Only the classifiers in this list are active;
+            their per-VC values are set in each VC's mapping. When a packet matches
+            more than one active classifier, the first one in the list decides its VC
+            (UE-Specification-1.1 Section 5.2.5.2, Table 5-14 implementation note).
+            Any subset of the classifiers may be used. The sender and receiver of a
+            link must use the same classifier_precedence and the same per-VC mapping
+            values, so that both assign the same VC to any given packet. When absent,
+            [vlan_pcp_dei] is used.
+            - vlan_pcp_dei: mac.vlan.pcp_dei of VLAN tagged packets.
+            - ipv4_dscp: ip.dscp of IPv4 packets.
+            - ipv6_dscp: ip.dscp of IPv6 packets.
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            x-enum:
+              vlan_pcp_dei:
+                x-field-uid: 1
+              ipv4_dscp:
+                x-field-uid: 2
+              ipv6_dscp:
+                x-field-uid: 3
           x-field-uid: 4
-          x-enum:
-            vlan_pcp_dei:
-              x-field-uid: 1
-            ipv4_dscp:
-              x-field-uid: 2
-            ipv6_dscp:
-              x-field-uid: 3
-            vlan_pcp_dei_and_ipv4_dscp:
-              x-field-uid: 4
-            vlan_pcp_dei_and_ipv6_dscp:
-              x-field-uid: 5
-        priority:
-          description: |-
-            The packet header field that takes precedence when a packet matches more
-            than one active classifier while mapping it to a virtual channel.
-          type: string
-          default: vlan_pcp_dei
-          x-field-uid: 5
-          x-enum:
-            vlan_pcp_dei:
-              x-field-uid: 1
-            ipv4_dscp:
-              x-field-uid: 2
-            ipv6_dscp:
-              x-field-uid: 3
         cc_message:
           description: |-
             CC_Update (credit consumed) message configuration.
           $ref: '#/components/schemas/UltraEthernet.Cbfc.Sender.CcMessage'
-          x-field-uid: 6
+          x-field-uid: 5
         virtual_channels:
           description: |-
             The list of virtual channels (VCs). The position of a VC in the list is its
             VC number (zero based). A maximum of 32 VCs are supported per port. The
             number of VCs that can be configured as lossless is implementation
-            specific.
+            specific. An empty or absent list configures no lossless VC: all traffic
+            is best effort and no credits are used. An implementation must support at
+            least 2 VCs (UE-Specification-1.1, Table 5-27).
           type: array
           maxItems: 32
           items:
             $ref: '#/components/schemas/UltraEthernet.Cbfc.Vc'
-          x-field-uid: 7
+          x-field-uid: 6
 
     UltraEthernet.Cbfc.Receiver:
       description: |-
@@ -534,7 +511,7 @@ components:
       properties:
         credit_limit:
           description: |-
-            The method used to set credit limits (UE-Specification-1.0.3 Section
+            The method used to set credit limits (UE-Specification-1.1 Section
             5.2.5.2, Table 5-14). Mixing the two methods is not allowed.
           $ref: '#/components/schemas/UltraEthernet.Cbfc.CreditLimit'
           x-field-uid: 1
@@ -564,55 +541,76 @@ components:
           maximum: 127
           default: -4
           x-field-uid: 3
-        mapping:
+        classifier_precedence:
           description: |-
-            The packet header field(s) used to classify packets into virtual channels.
-            The mac.vlan.pcp_dei classifier may be used on its own or combined with
-            one of the IPv4 ip.dscp or IPv6 ip.dscp classifiers.
-          type: string
-          default: vlan_pcp_dei
+            The packet header fields used to classify packets into virtual channels,
+            in order of precedence. Only the classifiers in this list are active;
+            their per-VC values are set in each VC's mapping. When a packet matches
+            more than one active classifier, the first one in the list decides its VC
+            (UE-Specification-1.1 Section 5.2.5.2, Table 5-14 implementation note).
+            Any subset of the classifiers may be used. The sender and receiver of a
+            link must use the same classifier_precedence and the same per-VC mapping
+            values, so that both assign the same VC to any given packet. When absent,
+            [vlan_pcp_dei] is used.
+            - vlan_pcp_dei: mac.vlan.pcp_dei of VLAN tagged packets.
+            - ipv4_dscp: ip.dscp of IPv4 packets.
+            - ipv6_dscp: ip.dscp of IPv6 packets.
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            x-enum:
+              vlan_pcp_dei:
+                x-field-uid: 1
+              ipv4_dscp:
+                x-field-uid: 2
+              ipv6_dscp:
+                x-field-uid: 3
           x-field-uid: 4
-          x-enum:
-            vlan_pcp_dei:
-              x-field-uid: 1
-            ipv4_dscp:
-              x-field-uid: 2
-            ipv6_dscp:
-              x-field-uid: 3
-            vlan_pcp_dei_and_ipv4_dscp:
-              x-field-uid: 4
-            vlan_pcp_dei_and_ipv6_dscp:
-              x-field-uid: 5
-        priority:
-          description: |-
-            The packet header field that takes precedence when a packet matches more
-            than one active classifier while mapping it to a virtual channel.
-          type: string
-          default: vlan_pcp_dei
-          x-field-uid: 5
-          x-enum:
-            vlan_pcp_dei:
-              x-field-uid: 1
-            ipv4_dscp:
-              x-field-uid: 2
-            ipv6_dscp:
-              x-field-uid: 3
         cc_message:
           description: |-
             CC_Update (credit consumed) message reception configuration.
           $ref: '#/components/schemas/UltraEthernet.Cbfc.Receiver.CcMessage'
-          x-field-uid: 6
+          x-field-uid: 5
         virtual_channels:
           description: |-
             The list of virtual channels (VCs). The position of a VC in the list is its
             VC number (zero based). A maximum of 32 VCs are supported per port. The
             number of VCs that can be configured as lossless is implementation
-            specific.
+            specific. An empty or absent list configures no lossless VC: all traffic
+            is best effort and no credits are used. An implementation must support at
+            least 2 VCs (UE-Specification-1.1, Table 5-27).
           type: array
           maxItems: 32
           items:
             $ref: '#/components/schemas/UltraEthernet.Cbfc.Receiver.Vc'
+          x-field-uid: 6
+        cf_min_timer:
+          description: |-
+            The minimum spacing, in bytes of wire time, between successive CF_Update
+            CtlOS transmitted by this receiver. Guarantees a minimum spacing so that
+            minimal bandwidth overhead is used for these messages. The specification
+            (UE-Specification-1.1, Table 5-27) requires CF_min_timer of at least 800
+            bytes of wire time; an implementation may enforce a higher floor.
+          type: integer
+          format: uint32
+          minimum: 800
+          maximum: 131072
+          default: 800
           x-field-uid: 7
+        cf_max_timer:
+          description: |-
+            The maximum spacing, in bytes of wire time, between successive CF_Update
+            CtlOS transmitted by this receiver. Used to periodically refresh the
+            credit freed values in case a previous CF_Update was lost. Applies to all
+            VCs; a per-VC CF_max_timer[x] (Table 5-27) is not modeled.
+          type: integer
+          format: uint32
+          minimum: 16384
+          maximum: 1048576
+          default: 65536
+          x-field-uid: 8
 
     UltraEthernet.Cbfc.CreditLimit:
       description: |-
@@ -888,8 +886,9 @@ components:
     UltraEthernet.Cbfc.Vc.Mapping:
       description: |-
         The per virtual channel classifier values. Which classifier(s) are active for
-        the link is selected by the CBFC sender/receiver mapping and priority; this
-        object supplies the packet field values assigned to this VC for each classifier.
+        the link is selected by the CBFC sender/receiver classifier_precedence; this
+        object supplies the packet field values assigned to this VC for each
+        classifier. Values of a classifier that is not active are ignored.
         A given value may be assigned to at most one VC, because sender and receiver
         must assign the same VC to any given packet.
       type: object

@@ -16133,11 +16133,11 @@ message FlowPayloadFixed {
 
 // Per flow Ultra Ethernet (UEC) settings.
 // 
-// Reference: UE-Specification-1.0.3 Section 5.1.
+// Reference: UE-Specification-1.1 Section 5.1.
 message FlowUltraEthernet {
 
   // Marks the frames of this flow as LLR-eligible (frame_desire_llr,
-  // UE-Specification-1.0.3 Table 5-3). Takes effect only on a transmit port
+  // UE-Specification-1.1 Table 5-3). Takes effect only on a transmit port
   // where LLR is enabled; on other ports the frames are sent as standard
   // Ethernet frames. When false, or when flow.ultra_ethernet is absent, the
   // frames are LLR-ineligible; the port level ultra_ethernet llr
@@ -16149,6 +16149,8 @@ message FlowUltraEthernet {
 
   // How the frames of this flow are assigned to a CBFC virtual channel (VC) on
   // the transmit port. Takes effect only on a transmit port with a CBFC sender.
+  // A VC is identified by its zero based position in the CBFC sender
+  // virtual_channels list.
   FlowUltraEthernetCbfcVc cbfc_vc = 2;
 }
 
@@ -16164,7 +16166,8 @@ message FlowUltraEthernetCbfcVc {
     }
   }
   // - auto: the VC is selected from the packet header fields using the CBFC
-  // sender mapping, as the specification defines.
+  // sender classifier_precedence and VC mapping, as the specification
+  // defines.
   // - manual: the frames are charged to vc_id regardless of their header
   // fields. The receiver still classifies by header, so a vc_id that does
   // not match the headers is a negative test.
@@ -16180,7 +16183,8 @@ message FlowUltraEthernetCbfcVc {
 message FlowUltraEthernetCbfcVcManual {
 
   // The zero based number of a VC configured on the CBFC sender of the
-  // transmit port.
+  // transmit port: the position of that VC in the sender virtual_channels
+  // list.
   // default = 0
   optional uint32 vc_id = 1;
 }
@@ -17491,7 +17495,7 @@ message UltraEthernet {
 // LLR_INIT, LLR_INIT_ECHO) and CBFC (CF_Update) messages in the 64B/66B block
 // stream.
 // 
-// Reference: UE-Specification-1.0.3 Section 6.2 (Control Ordered Sets); CtlOS
+// Reference: UE-Specification-1.1 Section 6.2 (Control Ordered Sets); CtlOS
 // spacing rules Section.
 message UltraEthernetPhy {
 
@@ -17512,17 +17516,21 @@ message UltraEthernetPhy {
 // to a multiple of 8 bytes.
 message UltraEthernetPhyTxControlOrderedSet {
 
-  // The minimum spacing, in bytes, between successive transmitted CtlOS.
+  // The minimum spacing, in bytes, between successive transmitted CtlOS. The
+  // specification requires at least 400 bytes (Sections 5.1.3, 5.2.11.2).
   // default = 400
   optional uint32 min_spacing = 1;
 
   // The minimum number of bytes from the start of a frame before a CtlOS
   // may be inserted. Used to mitigate the impact on per-frame switch latency.
+  // The specification does not allow a CtlOS in the first 256 bytes of a
+  // frame (Sections 5.1.3, 5.2.11.2).
   // default = 256
   optional uint32 min_spacing_at_frame_start = 2;
 
   // The minimum spacing, in bytes, between two CtlOS inserted within the same
-  // frame so that underrun can be managed on cut-through switches.
+  // frame so that underrun can be managed on cut-through switches. The
+  // specification requires at least 2048 bytes (Sections 5.1.3, 5.2.11.2).
   // default = 2048
   optional uint32 min_spacing_within_frame = 3;
 
@@ -17530,19 +17538,6 @@ message UltraEthernetPhyTxControlOrderedSet {
   // LLR_ACK / LLR_NACK CtlOS.
   // default = 2048
   optional uint32 llr_target_spacing = 4;
-
-  // The minimum spacing, in bytes, between successive transmitted CBFC
-  // CF_Update messages. Guarantees a minimum spacing so that minimal bandwidth
-  // overhead is used for these messages. The specification requires support
-  // down to 8 bytes; an implementation may enforce a higher floor.
-  // default = 800
-  optional uint32 cbfc_cf_min_timer = 5;
-
-  // The maximum spacing, in bytes, between successive transmitted CBFC
-  // CF_Update messages. Used to periodically refresh credit freed values in
-  // case a previous CF_Update message was lost.
-  // default = 65536
-  optional uint32 cbfc_cf_max_timer = 6;
 }
 
 // Receive side Control Ordered Set (CtlOS) spacing checks. Each check is made
@@ -17656,7 +17651,7 @@ message UltraEthernetLlr {
   optional bool re_init_on_discard = 11;
 
   // The init_data carried in transmitted LLR_INIT CtlOS and echoed back in
-  // LLR_INIT_ECHO (UE-Specification-1.0.3 Section 5.1.9.1.1).
+  // LLR_INIT_ECHO (UE-Specification-1.1 Section 5.1.9.1.1).
   UltraEthernetLlrInitData init_data = 12;
 
   // The initial transmit sequence number (tx_seq), carried as init_seq in the
@@ -17775,23 +17770,7 @@ message UltraEthernetCbfcSender {
   // default = -4
   optional int32 packet_overhead = 3;
 
-  message Mapping {
-    enum Enum {
-      unspecified = 0;
-      vlan_pcp_dei = 1;
-      ipv4_dscp = 2;
-      ipv6_dscp = 3;
-      vlan_pcp_dei_and_ipv4_dscp = 4;
-      vlan_pcp_dei_and_ipv6_dscp = 5;
-    }
-  }
-  // The packet header field(s) used to classify packets into virtual channels.
-  // The mac.vlan.pcp_dei classifier may be used on its own or combined with
-  // one of the IPv4 ip.dscp or IPv6 ip.dscp classifiers.
-  // default = Mapping.Enum.vlan_pcp_dei
-  optional Mapping.Enum mapping = 4;
-
-  message Priority {
+  message ClassifierPrecedence {
     enum Enum {
       unspecified = 0;
       vlan_pcp_dei = 1;
@@ -17799,25 +17778,36 @@ message UltraEthernetCbfcSender {
       ipv6_dscp = 3;
     }
   }
-  // The packet header field that takes precedence when a packet matches more
-  // than one active classifier while mapping it to a virtual channel.
-  // default = Priority.Enum.vlan_pcp_dei
-  optional Priority.Enum priority = 5;
+  // The packet header fields used to classify packets into virtual channels,
+  // in order of precedence. Only the classifiers in this list are active;
+  // their per-VC values are set in each VC's mapping. When a packet matches
+  // more than one active classifier, the first one in the list decides its VC
+  // (UE-Specification-1.1 Section 5.2.5.2, Table 5-14 implementation note).
+  // Any subset of the classifiers may be used. The sender and receiver of a
+  // link must use the same classifier_precedence and the same per-VC mapping
+  // values, so that both assign the same VC to any given packet. When absent,
+  // [vlan_pcp_dei] is used.
+  // - vlan_pcp_dei: mac.vlan.pcp_dei of VLAN tagged packets.
+  // - ipv4_dscp: ip.dscp of IPv4 packets.
+  // - ipv6_dscp: ip.dscp of IPv6 packets.
+  repeated ClassifierPrecedence.Enum classifier_precedence = 4;
 
   // CC_Update (credit consumed) message configuration.
-  UltraEthernetCbfcSenderCcMessage cc_message = 6;
+  UltraEthernetCbfcSenderCcMessage cc_message = 5;
 
   // The list of virtual channels (VCs). The position of a VC in the list is its
   // VC number (zero based). A maximum of 32 VCs are supported per port. The
   // number of VCs that can be configured as lossless is implementation
-  // specific.
-  repeated UltraEthernetCbfcVc virtual_channels = 7;
+  // specific. An empty or absent list configures no lossless VC: all traffic
+  // is best effort and no credits are used. An implementation must support at
+  // least 2 VCs (UE-Specification-1.1, Table 5-27).
+  repeated UltraEthernetCbfcVc virtual_channels = 6;
 }
 
 // CBFC receiver direction configuration.
 message UltraEthernetCbfcReceiver {
 
-  // The method used to set credit limits (UE-Specification-1.0.3 Section
+  // The method used to set credit limits (UE-Specification-1.1 Section
   // 5.2.5.2, Table 5-14). Mixing the two methods is not allowed.
   UltraEthernetCbfcCreditLimit credit_limit = 1;
 
@@ -17837,23 +17827,7 @@ message UltraEthernetCbfcReceiver {
   // default = -4
   optional int32 packet_overhead = 3;
 
-  message Mapping {
-    enum Enum {
-      unspecified = 0;
-      vlan_pcp_dei = 1;
-      ipv4_dscp = 2;
-      ipv6_dscp = 3;
-      vlan_pcp_dei_and_ipv4_dscp = 4;
-      vlan_pcp_dei_and_ipv6_dscp = 5;
-    }
-  }
-  // The packet header field(s) used to classify packets into virtual channels.
-  // The mac.vlan.pcp_dei classifier may be used on its own or combined with
-  // one of the IPv4 ip.dscp or IPv6 ip.dscp classifiers.
-  // default = Mapping.Enum.vlan_pcp_dei
-  optional Mapping.Enum mapping = 4;
-
-  message Priority {
+  message ClassifierPrecedence {
     enum Enum {
       unspecified = 0;
       vlan_pcp_dei = 1;
@@ -17861,19 +17835,45 @@ message UltraEthernetCbfcReceiver {
       ipv6_dscp = 3;
     }
   }
-  // The packet header field that takes precedence when a packet matches more
-  // than one active classifier while mapping it to a virtual channel.
-  // default = Priority.Enum.vlan_pcp_dei
-  optional Priority.Enum priority = 5;
+  // The packet header fields used to classify packets into virtual channels,
+  // in order of precedence. Only the classifiers in this list are active;
+  // their per-VC values are set in each VC's mapping. When a packet matches
+  // more than one active classifier, the first one in the list decides its VC
+  // (UE-Specification-1.1 Section 5.2.5.2, Table 5-14 implementation note).
+  // Any subset of the classifiers may be used. The sender and receiver of a
+  // link must use the same classifier_precedence and the same per-VC mapping
+  // values, so that both assign the same VC to any given packet. When absent,
+  // [vlan_pcp_dei] is used.
+  // - vlan_pcp_dei: mac.vlan.pcp_dei of VLAN tagged packets.
+  // - ipv4_dscp: ip.dscp of IPv4 packets.
+  // - ipv6_dscp: ip.dscp of IPv6 packets.
+  repeated ClassifierPrecedence.Enum classifier_precedence = 4;
 
   // CC_Update (credit consumed) message reception configuration.
-  UltraEthernetCbfcReceiverCcMessage cc_message = 6;
+  UltraEthernetCbfcReceiverCcMessage cc_message = 5;
 
   // The list of virtual channels (VCs). The position of a VC in the list is its
   // VC number (zero based). A maximum of 32 VCs are supported per port. The
   // number of VCs that can be configured as lossless is implementation
-  // specific.
-  repeated UltraEthernetCbfcReceiverVc virtual_channels = 7;
+  // specific. An empty or absent list configures no lossless VC: all traffic
+  // is best effort and no credits are used. An implementation must support at
+  // least 2 VCs (UE-Specification-1.1, Table 5-27).
+  repeated UltraEthernetCbfcReceiverVc virtual_channels = 6;
+
+  // The minimum spacing, in bytes of wire time, between successive CF_Update
+  // CtlOS transmitted by this receiver. Guarantees a minimum spacing so that
+  // minimal bandwidth overhead is used for these messages. The specification
+  // (UE-Specification-1.1, Table 5-27) requires CF_min_timer of at least 800
+  // bytes of wire time; an implementation may enforce a higher floor.
+  // default = 800
+  optional uint32 cf_min_timer = 7;
+
+  // The maximum spacing, in bytes of wire time, between successive CF_Update
+  // CtlOS transmitted by this receiver. Used to periodically refresh the
+  // credit freed values in case a previous CF_Update was lost. Applies to all
+  // VCs; a per-VC CF_max_timer[x] (Table 5-27) is not modeled.
+  // default = 65536
+  optional uint32 cf_max_timer = 8;
 }
 
 // The method used to set CBFC credit limits.
@@ -18075,8 +18075,9 @@ message UltraEthernetCbfcReceiverVcLossless {
 }
 
 // The per virtual channel classifier values. Which classifier(s) are active for
-// the link is selected by the CBFC sender/receiver mapping and priority; this
-// object supplies the packet field values assigned to this VC for each classifier.
+// the link is selected by the CBFC sender/receiver classifier_precedence; this
+// object supplies the packet field values assigned to this VC for each
+// classifier. Values of a classifier that is not active are ignored.
 // A given value may be assigned to at most one VC, because sender and receiver
 // must assign the same VC to any given packet.
 message UltraEthernetCbfcVcMapping {
@@ -25822,9 +25823,12 @@ message LdpMetric {
 
 // The request to retrieve Ultra Ethernet (UE) per port metrics/statistics. A choice
 // selects which statistics set to retrieve: the port level LLR and PHY/CtlOS counters
-// (llr_cbfc_stat), the CBFC sender per virtual channel state (sender_vc_stat), the
-// CBFC receiver per virtual channel state (receiver_vc_stat), or the run state of each
-// impairment (impairment_stat).
+// (llr_cbfc), the CBFC sender per virtual channel state (sender_vc), the CBFC receiver
+// per virtual channel state (receiver_vc), or the run state of each impairment (impairment).
+// sender_vc and receiver_vc return one row per virtual channel, identified by port_name
+// and vc_id, with the port level values repeated on each row of the port; a port has
+// at most 32 virtual channels. When pagination is used, the rows of one port can span
+// more than one page.
 message UltraEthernetMetricsRequest {
 
   // The names of the ports to return Ultra Ethernet results for. An empty list will return
@@ -25838,31 +25842,31 @@ message UltraEthernetMetricsRequest {
   message Choice {
     enum Enum {
       unspecified = 0;
-      llr_cbfc_stat = 1;
-      sender_vc_stat = 2;
-      receiver_vc_stat = 3;
-      impairment_stat = 4;
+      llr_cbfc = 1;
+      sender_vc = 2;
+      receiver_vc = 3;
+      impairment = 4;
     }
   }
   // The statistics set to retrieve.
-  // default = Choice.Enum.llr_cbfc_stat
+  // default = Choice.Enum.llr_cbfc
   optional Choice.Enum choice = 2;
 
   // Description missing in models
-  UltraEthernetMetricsRequestLlrCbfcStat llr_cbfc_stat = 3;
+  UltraEthernetMetricsRequestLlrCbfc llr_cbfc = 3;
 
   // Description missing in models
-  UltraEthernetMetricsRequestSenderVcStat sender_vc_stat = 4;
+  UltraEthernetMetricsRequestSenderVc sender_vc = 4;
 
   // Description missing in models
-  UltraEthernetMetricsRequestReceiverVcStat receiver_vc_stat = 5;
+  UltraEthernetMetricsRequestReceiverVc receiver_vc = 5;
 
   // Description missing in models
-  UltraEthernetMetricsRequestImpairmentStat impairment_stat = 6;
+  UltraEthernetMetricsRequestImpairment impairment = 6;
 }
 
 // Request for the port level LLR, CBFC and PHY/CtlOS counters.
-message UltraEthernetMetricsRequestLlrCbfcStat {
+message UltraEthernetMetricsRequestLlrCbfc {
 
   message ColumnNames {
     enum Enum {
@@ -25957,7 +25961,7 @@ message UltraEthernetMetricsRequestLlrCbfcStat {
 }
 
 // Request for the CBFC sender per virtual channel state.
-message UltraEthernetMetricsRequestSenderVcStat {
+message UltraEthernetMetricsRequestSenderVc {
 
   message ColumnNames {
     enum Enum {
@@ -25978,7 +25982,7 @@ message UltraEthernetMetricsRequestSenderVcStat {
 }
 
 // Request for the CBFC receiver per virtual channel state.
-message UltraEthernetMetricsRequestReceiverVcStat {
+message UltraEthernetMetricsRequestReceiverVc {
 
   message ColumnNames {
     enum Enum {
@@ -25999,7 +26003,7 @@ message UltraEthernetMetricsRequestReceiverVcStat {
 }
 
 // Request for the run state of each configured Ultra Ethernet impairment.
-message UltraEthernetMetricsRequestImpairmentStat {
+message UltraEthernetMetricsRequestImpairment {
 
   message ColumnNames {
     enum Enum {
@@ -26358,7 +26362,8 @@ message UltraEthernetSenderVcMetric {
   // Indicates whether a port level excess credit freed condition was detected.
   optional bool port_excess_credit_free_error = 4;
 
-  // The zero based VC number.
+  // The zero based VC number: the position of the VC in the CBFC sender virtual_channels
+  // list.
   optional uint32 vc_id = 5;
 
   // The operational status of the VC as reported by the implementation. The values are
@@ -26388,7 +26393,8 @@ message UltraEthernetReceiverVcMetric {
   // Indicates whether a port level credit limit exceeded condition was detected.
   optional bool port_credit_limit_exceed_error = 2;
 
-  // The zero based VC number.
+  // The zero based VC number: the position of the VC in the CBFC receiver virtual_channels
+  // list.
   optional uint32 vc_id = 3;
 
   // The operational status of the VC as reported by the implementation. The values are
